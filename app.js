@@ -14,15 +14,14 @@ async function copy(text, btn) {
 
 /* ---- kartice ---- */
 function tab(t) {
-  for (const k of ['enc', 'dec', 'old']) $(k).hidden = k !== t;
+  for (const k of ['enc', 'paper', 'qrs']) $(k).hidden = k !== t;
   $('tab-enc').setAttribute('aria-selected', t === 'enc'); $('tab-dec').setAttribute('aria-selected', t !== 'enc');
-  if (t !== 'dec') stopCam(); hideKey(); scrollTo(0, 0);
+  if (t !== 'qrs') stopCam(); hideKey(); scrollTo(0, 0);
 }
-$('tab-enc').onclick = () => tab('enc'); $('tab-dec').onclick = () => tab('dec');
-$('to-old').onclick = () => tab('old'); $('old-back').onclick = () => tab('dec');
+$('tab-enc').onclick = () => tab('enc'); $('tab-dec').onclick = () => tab('paper');
+$('to-qr').onclick = () => tab('qrs'); $('qr-back').onclick = () => tab('paper');
 
-/* ---- zaključavanje: AES-256-GCM, ključ iz 12 brojeva preko PBKDF2 ----
-   U QR kodu je: verzija(1) + so(12) + šifrovani tekst sa proverom. Ključ nikad nije u njemu. */
+/* ---- raniji QR kodovi: AES-256-GCM, ključ preko PBKDF2; u kodu je verzija(1) + so(12) + šifrovani tekst ---- */
 const LINK = 'https://somodimarek-max.github.io/sifra30/#q=', VER = 1, ROUNDS = 400000;
 const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -30,10 +29,6 @@ async function derive(key, salt) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(key.join('-')), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ROUNDS }, base, 384);
   return [await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']), { name: 'AES-GCM', iv: bits.slice(32, 44) }];
-}
-async function lock(text, key) {
-  const salt = crypto.getRandomValues(new Uint8Array(12)), [k, alg] = await derive(key, salt);
-  return LINK + b64(new Uint8Array([VER, ...salt, ...new Uint8Array(await crypto.subtle.encrypt(alg, k, new TextEncoder().encode(text)))]));
 }
 function parseCode(s) {   // vraća bajtove samo ako je to naš QR
   const m = /#q=([\w-]{39,})$/.exec(s || ''); if (!m) return null;
@@ -43,9 +38,6 @@ async function unlock(u, key) {   // null = pogrešan ključ
   const [k, alg] = await derive(key, u.slice(1, 13));
   try { return new TextDecoder().decode(await crypto.subtle.decrypt(alg, k, u.slice(13))); } catch { return null; }
 }
-// Do verzije 20: gušći kodovi se teško skeniraju sa papira.
-const MAXBYTES = Math.floor((QR.capacity(20, 'L') - LINK.length) * 3 / 4) - 30;
-
 /* ---- crtanje QR koda ---- */
 const INK = '#1f2a37';
 function paintQR(cv, q, px) {
@@ -54,27 +46,28 @@ function paintQR(cv, q, px) {
   for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n; x++) if (q.m[y * q.n + x]) g.fillRect((x + 4) * s, (y + 4) * s, s, s);
 }
 
-/* ---- pravljenje ---- */
-let key = null, shown = false, made = null, printed = false;
+/* ---- šifrovanje ćirilicom; ključ postoji samo u memoriji ---- */
+const Y = Cipher.cyr;
+const letterSvg = l => `<svg viewBox="-4 -9 24 34" aria-hidden="true">${Glyphs.G[l].map(s => `<path d="M${s.map(p => p.map(n => +n.toFixed(2)).join(' ')).join('L')}"/>`).join('')}</svg>`;
+let key = null, shown = false, made = [], printed = false;
 function paintKey() { $('key').textContent = key ? key.map(n => shown ? n : '••').join(' – ') : ''; $('key-show').textContent = shown ? 'Sakrij' : 'Prikaži'; }
 function hideKey() { shown = false; paintKey(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hideKey(); stopCam(); } });
 $('key-show').onclick = () => { shown = !shown; paintKey(); };
 $('key-copy').onclick = e => copy(key.join('-'), e.currentTarget);
-const size = () => new TextEncoder().encode($('plain').value.trim()).length;
-$('plain').oninput = () => { const k = size(); $('enc-len').textContent = k > MAXBYTES * .6 ? `Popunjeno ${Math.min(999, Math.round(k / MAXBYTES * 100))}%. Kraći tekst daje krupnije tačkice i lakše se skenira.` : ''; };
-$('do-enc').onclick = async () => {
-  const text = $('plain').value.trim().normalize('NFC'), m = $('enc-msg'); m.textContent = '';
-  if (!text) return m.textContent = 'Upiši tekst.';
-  if (size() > MAXBYTES) return m.textContent = `Tekst je predugačak za jedan QR kod. Skrati ga za oko ${size() - MAXBYTES} slova.`;
-  $('do-enc').disabled = true;
-  try {
-    const k = Cipher.lat.newKey(), q = QR.encode(await lock(text, k));
-    key = k; made = q; hideKey(); paintQR($('qr'), q, 1000); $('print-msg').textContent = ''; $('enc-out').hidden = false;
-    document.activeElement.blur(); $('qr').scrollIntoView({ block: 'center' });
-  } catch { m.textContent = 'Šifrovanje nije uspelo. Otvori aplikaciju preko https adrese u novijem pregledaču.'; }
-  $('do-enc').disabled = false;
+// Latinica se pretvara tek kad polje izgubi fokus, da ne smeta tastaturi telefona.
+$('plain').onchange = () => { $('plain').value = Cipher.toCyr($('plain').value); };
+$('do-enc').onclick = () => {
+  $('plain').onchange(); const { letters, dropped } = Y.toLetters($('plain').value);
+  $('enc-msg').textContent = !letters.length ? 'Upiši tekst.' : dropped.length ? `Ova slova šifra ne poznaje i izostavljena su: ${dropped.join(' ')}` : '';
+  if (!letters.length) return;
+  key = Y.newKey(); hideKey(); made = Y.encrypt(letters, key); let h = ''; $('print-msg').textContent = '';
+  for (let i = 0; i < made.length; i += 10) h += '<div class="g">' + made.slice(i, i + 10).map(c => letterSvg(Y.LETTERS[c])).join('') + '</div>';
+  $('sheet').innerHTML = h; $('enc-count').textContent = `(ukupno ${made.length})`; $('enc-out').hidden = false;
+  document.activeElement.blur(); $('enc-msg').scrollIntoView({ block: 'start' }); scrollBy(0, -120);
 };
+const groups = s => s.replace(/.{5}(?=.)/g, '$& ');
+$('code-copy').onclick = e => copy(groups(Y.lettersToText(made)), e.currentTarget);
 
 /* ---- čuvanje i štampa (ključ nikad ne ide u datoteku) ---- */
 window.addEventListener('beforeprint', () => printed = true);
@@ -89,17 +82,15 @@ async function save(blob, name, share) {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   $('print-msg').textContent = `Sačuvano u preuzimanjima kao ${name}.`;
 }
-const pdfBlob = () => new Blob([QrPdf.make(made)], { type: 'application/pdf' });
-function pngBlob() { const s = atob($('qr').toDataURL('image/png').split(',')[1]); return new Blob([Uint8Array.from(s, c => c.charCodeAt(0))], { type: 'image/png' }); }
-$('png').onclick = () => { $('print-msg').textContent = ''; save(pngBlob(), 'tajni-qr.png', touch()); };
-$('pdf').onclick = () => { $('print-msg').textContent = ''; save(pdfBlob(), 'tajni-qr.pdf', touch()); };
+const pdfBlob = () => new Blob([SymbolPdf.make(made.map(c => Y.LETTERS[c]))], { type: 'application/pdf' });
+$('pdf').onclick = () => { $('print-msg').textContent = ''; save(pdfBlob(), 'sifra.pdf', touch()); };
 // Na iPhone-u aplikacija sa početnog ekrana često ne otvara štampu: tu se nudi meni za deljenje sa opcijom „Štampaj“.
 $('print').onclick = () => {
   hideKey(); $('print-msg').textContent = '';
-  if (isIOS) return save(pdfBlob(), 'tajni-qr.pdf', true);
+  if (isIOS) return save(pdfBlob(), 'sifra.pdf', true);
   printed = false;
   try { window.print(); } catch { /* ispod nudimo PDF */ }
-  setTimeout(() => { if (!printed) save(pdfBlob(), 'tajni-qr.pdf', false); }, 1500);
+  setTimeout(() => { if (!printed) save(pdfBlob(), 'sifra.pdf', false); }, 1500);
 };
 
 /* ---- skeniranje ---- */
@@ -145,7 +136,7 @@ $('qr-file').onchange = async e => {
   m.textContent = ''; if (!c.some(found)) m.textContent = c.length ? 'Ovaj QR kod nije napravljen u ovoj aplikaciji.' : 'Nisam našao QR kod. Neka bude ceo na slici, oštar i dobro osvetljen.';
 };
 // Običan skener telefona otvara adresu aplikacije sa zaključanim sadržajem; on se odmah uklanja iz adrese.
-function fromLink() { if (!location.hash.startsWith('#q=')) return; const h = location.hash; history.replaceState(null, '', location.pathname); tab('dec'); if (!found(h)) $('scan-msg').textContent = 'Ovaj QR kod je oštećen. Skeniraj ga ponovo.'; }
+function fromLink() { if (!location.hash.startsWith('#q=')) return; const h = location.hash; history.replaceState(null, '', location.pathname); tab('qrs'); if (!found(h)) $('scan-msg').textContent = 'Ovaj QR kod je oštećen. Skeniraj ga ponovo.'; }
 window.addEventListener('hashchange', fromLink);
 
 /* ---- otključavanje ---- */

@@ -3,6 +3,7 @@
   'use strict';
   // Novo pismo: 27 slova, LJ/NJ/DŽ su po dva slova da bi svaki znak bio jednoznačan.
   const LATIN = [...'ABCČĆDĐEFGHIJKLMNOPRSŠTUVZŽ'];
+  const CYR = [...'АБВГДЂЕЖЗИЈКЛЉМНЊОПРСТЋУФХЦЧЏШ'];
   const LETTERS = 'A B C Č Ć D DŽ Đ E F G H I J K L LJ M N NJ O P R S Š T U V Z Ž'.split(' ');
   const BASES = ['○', '△', '□', '◇', '∩'];
   const MARKS = ['•', '|', ':', '/', '+', '×'];
@@ -45,11 +46,12 @@
   }
 
   // Tekst -> niz indeksa slova (0..29). dropped = slova koja šifra ne poznaje.
-  function toLetters(text, LETTERS) {
-    let t = text.normalize('NFKC')
+  const digits = t => t
       .replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1')      // 1.200 -> 1200
       .replace(/(\d),(?=\d)/g, '$1 zarez ')          // 3,5 -> 3 zarez 5
-      .replace(/\d+/g, d => ' ' + numberToWords(d) + ' ')
+      .replace(/\d+/g, d => ' ' + numberToWords(d) + ' ');
+  function toLetters(text, LETTERS) {
+    let t = digits(text.normalize('NFKC'))
       .toUpperCase()
       .replace(/Q/g, 'K').replace(/W/g, 'V').replace(/X/g, 'KS').replace(/Y/g, 'I');
     const out = [], dropped = new Set();
@@ -61,6 +63,24 @@
       else if (/\p{L}/u.test(t[i])) dropped.add(t[i]);
     }
     return { letters: out, dropped: [...dropped] };
+  }
+
+  // Latinica -> ćirilica. Dvoslov se spaja samo kad je drugo slovo latinično, pa „нј“ sa ćirilične tastature ostaje kako jeste.
+  const MAP = { a: 'а', b: 'б', v: 'в', g: 'г', d: 'д', 'đ': 'ђ', e: 'е', 'ž': 'ж', z: 'з', i: 'и', j: 'ј', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', r: 'р', s: 'с', t: 'т', 'ć': 'ћ', u: 'у', f: 'ф', h: 'х', c: 'ц', 'č': 'ч', 'š': 'ш', q: 'к', w: 'в', x: 'кс', y: 'и' };
+  const TWO = { 'лj': 'љ', 'нj': 'њ', 'дž': 'џ' };
+  function toCyr(text) {
+    let o = '';
+    for (const c of text.normalize('NFC')) {
+      const l = c.toLowerCase(), p = o.slice(-1), two = TWO[p.toLowerCase() + l];
+      if (two) { o = o.slice(0, -1) + (p === p.toLowerCase() ? two : two.toUpperCase()); continue; }
+      const m = MAP[l]; o += m ? (c === l ? m : m.toUpperCase()) : c;
+    }
+    return o;
+  }
+  function cyrLetters(text) {
+    const t = toCyr(digits(text.normalize('NFKC'))).toUpperCase(), letters = [], dropped = new Set();
+    for (const c of t) { const i = CYR.indexOf(c); if (i >= 0) letters.push(i); else if (/\p{L}/u.test(c)) dropped.add(c); }
+    return { letters, dropped: [...dropped] };
   }
 
   // Isto pravilo pomeranja za obe abecede.
@@ -81,7 +101,7 @@
   }
   const symbol = c => BASES[Math.floor(c / 6)] + MARKS[c % 6];
 
-  const api = { ...scheme(LETTERS), lat: scheme(LATIN), BASES, MARKS, KEY_LEN, symbol, numberToWords };
+  const api = { ...scheme(LETTERS), lat: scheme(LATIN), cyr: { ...scheme(CYR), toLetters: cyrLetters }, toCyr, BASES, MARKS, KEY_LEN, symbol, numberToWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Cipher = api;
 })(typeof self !== 'undefined' ? self : globalThis);
