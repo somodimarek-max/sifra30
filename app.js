@@ -43,6 +43,8 @@ $('do-enc').onclick = () => {
   $('enc-msg').scrollIntoView({ block: 'start' }); scrollBy(0, -120);
 };
 
+$('print').onclick = () => { hideKey(); window.print(); };
+
 /* ---- slika i okvir ---- */
 let clipped = false, img = null, rect = null, crop = null, lines = [];
 const show = s => { for (const k of ['start', 'crop', 'check']) $(k).hidden = k !== s; scrollTo(0, 0); };

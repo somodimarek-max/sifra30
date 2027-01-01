@@ -41,3 +41,14 @@ dialog{border:0;border-radius:12px;padding:16px;width:min(94vw,420px);background
 /* razmak između simbola da se vidi koja oznaka kom obliku pripada, i dve boje radi lakšeg praćenja */
 .paper .g{column-gap:7px}.paper .g svg:nth-child(even){color:#1f2a37}.paper .g svg:nth-child(odd){color:#a02c19}
 dialog .row,.keytext+.row{margin-top:10px}#dec-out{margin-top:18px}
+
+/* Štampa: samo simboli, crno na belom. Ključ se nikad ne štampa. */
+@media print{
+  @page{size:A4;margin:15mm}
+  html,body{background:#fff}
+  header,dialog,.key,#enc button,#enc .small,#enc .msg,#enc h2,#enc label,#enc textarea,#dec{display:none!important}
+  main{max-width:none;padding:0}
+  .paper{width:160mm;max-width:100%;margin:0 auto;padding:0;background:none;box-shadow:none}
+  .paper .g{column-gap:4mm;padding:2.5mm 0;border:0;break-inside:avoid}
+  .paper .g svg:nth-child(n){color:#000}
+}
