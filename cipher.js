@@ -1,19 +1,18 @@
 /* Šifra 30: pravila šifrovanja (radi i u pregledaču i u Node-u) */
 (function (root) {
   'use strict';
+  // Novo pismo: 27 slova, LJ/NJ/DŽ su po dva slova da bi svaki znak bio jednoznačan.
+  const LATIN = [...'ABCČĆDĐEFGHIJKLMNOPRSŠTUVZŽ'];
   const LETTERS = 'A B C Č Ć D DŽ Đ E F G H I J K L LJ M N NJ O P R S Š T U V Z Ž'.split(' ');
   const BASES = ['○', '△', '□', '◇', '∩'];
   const MARKS = ['•', '|', ':', '/', '+', '×'];
-  const N = 30, KEY_LEN = 12;
+  const KEY_LEN = 12;
 
   // Nasumičan broj 0..n-1 bez pristrasnosti (odbacuje ostatak opsega bajta).
   function randInt(n) {
     const lim = 256 - (256 % n), b = new Uint8Array(1);
     do { root.crypto.getRandomValues(b); } while (b[0] >= lim);
     return b[0] % n;
-  }
-  function newKey() {
-    return Array.from({ length: KEY_LEN }, () => randInt(N));
   }
 
   const ONES = ['nula', 'jedan', 'dva', 'tri', 'četiri', 'pet', 'šest', 'sedam', 'osam', 'devet',
@@ -46,8 +45,8 @@
   }
 
   // Tekst -> niz indeksa slova (0..29). dropped = slova koja šifra ne poznaje.
-  function toLetters(text) {
-    let t = text.normalize('NFC')
+  function toLetters(text, LETTERS) {
+    let t = text.normalize('NFKC')
       .replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1')      // 1.200 -> 1200
       .replace(/(\d),(?=\d)/g, '$1 zarez ')          // 3,5 -> 3 zarez 5
       .replace(/\d+/g, d => ' ' + numberToWords(d) + ' ')
@@ -64,10 +63,13 @@
     return { letters: out, dropped: [...dropped] };
   }
 
+  // Isto pravilo pomeranja za obe abecede.
+  function scheme(LETTERS) {
+  const N = LETTERS.length;
+  const newKey = () => Array.from({ length: KEY_LEN }, () => randInt(N));
   const encrypt = (letters, key) => letters.map((l, i) => (l + key[i % key.length]) % N);
   const decrypt = (codes, key) => codes.map((c, i) => c < 0 ? -1 : (((c - key[i % key.length]) % N) + N) % N);
   const lettersToText = a => a.map(i => i < 0 ? '?' : LETTERS[i]).join('');
-  const symbol = c => BASES[Math.floor(c / 6)] + MARKS[c % 6];
 
   // "4-1-7", "4 1 7", "4, 1, 7" -> [4,1,7]; null ako nije ispravan.
   function parseKey(s) {
@@ -75,7 +77,11 @@
     return p.length && p.every(n => n < N) ? p : null;
   }
 
-  const api = { LETTERS, BASES, MARKS, KEY_LEN, newKey, toLetters, encrypt, decrypt, lettersToText, symbol, parseKey, numberToWords };
+  return { LETTERS, N, newKey, toLetters: t => toLetters(t, LETTERS), encrypt, decrypt, lettersToText, parseKey };
+  }
+  const symbol = c => BASES[Math.floor(c / 6)] + MARKS[c % 6];
+
+  const api = { ...scheme(LETTERS), lat: scheme(LATIN), BASES, MARKS, KEY_LEN, symbol, numberToWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Cipher = api;
 })(typeof self !== 'undefined' ? self : globalThis);

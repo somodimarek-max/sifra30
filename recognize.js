@@ -31,12 +31,12 @@
   // Prosek više malih mreža
   function forward(nets, g) {
     if (!Array.isArray(nets)) return forward1(nets, g);
-    const o = new Float32Array(NC);
+    const NC = nets[0].b2.length, o = new Float32Array(NC);
     for (const n of nets) { const r = forward1(n, g); for (let c = 0; c < NC; c++) o[c] += r[c] / nets.length; }
     return o;
   }
   function forward1(net, g) {
-    const { nh, W1, b1, W2, b2 } = net, h = new Float32Array(nh), o = new Float32Array(NC);
+    const { nh, W1, b1, W2, b2 } = net, NC = b2.length, h = new Float32Array(nh), o = new Float32Array(NC);
     for (let j = 0; j < nh; j++) h[j] = b1[j];
     for (let i = 0; i < G * G; i++) { const v = g[i]; if (v) { const k = i * nh; for (let j = 0; j < nh; j++) h[j] += v * W1[k + j]; } }
     let m = -1e9;
@@ -111,7 +111,7 @@
     return best;
   }
 
-  function makeLines(comps, H, ang) {
+  function makeLines(comps, H, ang, letters) {
     const c = Math.cos(ang), s = Math.sin(ang), lines = [];
     const it = comps.map(q => { const X = (q.x0 + q.x1) / 2, Y = (q.y0 + q.y1) / 2; return { ...q, X: X * c + Y * s, Y: -X * s + Y * c, hh: q.y1 - q.y0 + 1, ww: q.x1 - q.x0 + 1 }; }).sort((a, b) => a.X - b.X);
     const big = it.filter(q => q.hh > .55 * H && q.ww > .3 * H || q.hh > .8 * H);
@@ -124,6 +124,12 @@
     for (const q of it) {
       if (big.includes(q)) continue;
       let b = null, bd = .85 * H;
+      // Kvačica pripada slovu tačno ispod nje, a ne redu iznad.
+      if (letters) {
+        let g = .7 * H;
+        for (const l of lines) for (const p of l.a) { const d = p.y0 - q.y1; if (big.includes(p) && q.X > p.X - .5 * p.ww - .1 * H && q.X < p.X + .5 * p.ww + .1 * H && d > -.25 * H && d < g && q.Y < p.Y - .3 * p.hh) { g = d; b = l; } }
+        if (b) { b.a.push(q); continue; }
+      }
       for (const l of lines) {
         const near = l.at.slice().sort((u, v) => Math.abs(u[0] - q.X) - Math.abs(v[0] - q.X)).slice(0, 3);
         if (Math.abs(near[0][0] - q.X) > 3 * H) continue;
@@ -196,7 +202,40 @@
     return { s: e.s, sym };
   }
 
-  function recognize(gray, w, h, net) {
+  // Red slova: svako slovo je 1-4 traga (npr. slovo i kvačica), ili pola spojenog traga.
+  function decodeLetters(atoms, H, ang, net) {
+    const n = atoms.length, cls = p => forward(net, raster(p, H, ang));
+    const pick = o => { const J = o.length - 1; let b = 0; for (let c = 1; c < J; c++) if (o[c] > o[b]) b = c; return { c: b, p: o[b], junk: o[J] }; };
+    const lg = p => Math.log(p + 1e-4), D = Array(n + 1).fill(null), relax = (i, s, from, add) => { if (!D[i] || s > D[i].s) D[i] = { s, from, add }; };
+    D[0] = { s: 0, from: null, add: [] };
+    for (let i = 0; i < n; i++) {
+      const d = D[i], q = atoms[i]; if (!d) continue;
+      let pen = 0, one = null;
+      for (let k = 1; k <= 4 && i + k <= n; k++) {
+        const a = atoms.slice(i, i + k), b = bbox(a);
+        if (k > 1) { const u = bbox(a.slice(0, -1)), v = a[k - 1]; pen += .15 + 12 * Math.max(0, Math.max(v.x0 - u.x1, u.x0 - v.x1) / H - .06); }
+        if (b.x1 - b.x0 > 1.7 * H || b.y1 - b.y0 > 2.2 * H || pen > 12) break;
+        const t = pick(cls(join(a))); if (k === 1) one = t;
+        relax(i + k, d.s + lg(t.p) - pen, d, [{ c: t.c, conf: t.p, box: b }]);
+      }
+      if (q.x1 - q.x0 > 1.1 * H && q.x1 - q.x0 < 2.8 * H) {
+        const cand = [];
+        for (let x = q.x0 + .2 * H; x < q.x1 - .2 * H; x += Math.max(1, H / 24)) { let ink = 0; for (let t = 0; t < q.p.length; t += 2) if (Math.abs(q.p[t] - x) < H / 24) ink++; cand.push([ink, x]); }
+        for (const [, x] of cand.sort((a, b) => a[0] - b[0]).slice(0, 10)) {
+          const L = [], R = []; for (let t = 0; t < q.p.length; t += 2) (q.p[t] < x ? L : R).push(q.p[t], q.p[t + 1]);
+          if (L.length < 12 || R.length < 12) continue;
+          const u = pick(cls(L)), v = pick(cls(R)); relax(i + 1, d.s + lg(u.p) + lg(v.p) - 1, d, [{ c: u.c, conf: u.p, box: bboxPts(L) }, { c: v.c, conf: v.p, box: bboxPts(R) }]);
+        }
+      }
+      const sz = Math.max(q.x1 - q.x0, q.y1 - q.y0) / H;
+      relax(i + 1, d.s - 3 - 4 * Math.min(1, sz) - (sz > .5 && one && one.p > .6 ? 8 : 0), d, []);
+    }
+    const e = D[n]; if (!e) return { s: -99, sym: [] };
+    const sym = []; for (let d = e; d; d = d.from) sym.unshift(...d.add);
+    return { s: e.s, sym };
+  }
+
+  function recognize(gray, w, h, net, letters) {
     const raw = components(binarize(gray, w, h), w, h), all = raw.filter(q => !q.edge);
     const mx = Math.max(w, h);
     const sh = all.filter(q => { const a = q.x1 - q.x0 + 1, b = q.y1 - q.y0 + 1; return a > mx / 120 && b > mx / 120 && a < mx / 3 && b < mx / 3 && a / b > .55 && a / b < 1.8; });
@@ -210,8 +249,8 @@
       const ok = all.filter(c => c.x1 - c.x0 < 3 * H && c.y1 - c.y0 < 2.4 * H && Math.max(c.x1 - c.x0, c.y1 - c.y0) >= .07 * H);
       const ang = skew(ok.filter(c => c.y1 - c.y0 > .55 * H), H);
       let s = 0, symbols = [], ln = 0;
-      for (const l of makeLines(ok, H, ang)) {
-        const r = decodeLine(l.a, H, ang, net);
+      for (const l of makeLines(ok, H, ang, letters)) {
+        const r = (letters ? decodeLetters : decodeLine)(l.a, H, ang, net);
         const good = r.sym.filter(t => t.conf > .5).length;
         if (!r.sym.length || (good < r.sym.length * .35 && r.s < -5 * r.sym.length)) { s -= 2; continue; }   // mrlja, ivica papira...
         for (const t of r.sym) symbols.push({ ...t, line: ln });

@@ -36,10 +36,11 @@
       </div>
       <h2>Prepiši na papir <span id="enc-count" class="small"></span></h2>
       <div id="sheet" class="paper"></div>
-      <button id="print">Odštampaj simbole</button>
+      <button id="code-copy">Kopiraj šifrovani tekst</button>
+      <button id="print">Odštampaj slova</button>
       <button id="pdf">Sačuvaj PDF za štampu</button>
       <p class="small" id="print-msg" role="status"></p>
-      <p class="small">Štampaju se samo simboli. Ključ se ne štampa, zapiši ga odvojeno. Ako se prozor za štampu ne otvori, sačuvaj PDF i odštampaj njega.</p>
+      <p class="small">Štampaju se samo šifrovana slova. Na papir prepisuj velikim štampanim slovima, razdvojeno, i jasno crtaj kvačice. Ključ se ne štampa, zapiši ga odvojeno. Ako se prozor za štampu ne otvori, sačuvaj PDF i odštampaj njega.</p>
     </div>
   </section>
 
@@ -48,22 +49,33 @@
       <p>Uslikaj papir odozgo, uz dobro svetlo. Slika ostaje na tvom telefonu.</p>
       <label class="btn primary">Uslikaj papir<input type="file" id="cam" accept="image/*" capture="environment"></label>
       <label class="btn">Izaberi iz galerije<input type="file" id="gal" accept="image/*"></label>
-      <button id="manual">Unesi simbole ručno</button>
+      <button id="manual">Upiši ili nalepi tekst</button>
+      <fieldset id="kind"><legend>Šta piše na papiru?</legend>
+        <label><input type="radio" name="kind" value="lat" checked> Slova</label>
+        <label><input type="radio" name="kind" value="sym"> Stari simboli ○ △ □</label>
+      </fieldset>
       <p class="msg" id="start-msg" role="status"></p>
     </div>
+    <div id="typed" hidden>
+      <label for="code">Šifrovani tekst</label>
+      <textarea id="code" rows="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Npr. RBTČĐ KLEOŽ"></textarea>
+      <button class="primary" id="typed-ok">Nastavi</button>
+      <button id="typed-back">Nazad</button>
+      <p class="msg" id="typed-msg" role="status"></p>
+    </div>
     <div id="crop" hidden>
-      <h2>Uokviri samo simbole</h2>
+      <h2>Uokviri samo šifrovani tekst</h2>
       <p class="small">Povuci uglove tako da u okvir ne uđu ivice papira i pozadina.</p>
       <canvas id="crop-cv"></canvas>
-      <button class="primary" id="read">Pročitaj simbole</button>
+      <button class="primary" id="read">Pročitaj</button>
       <button id="crop-back">Druga slika</button>
       <p class="msg" id="crop-msg" role="status"></p>
     </div>
     <div id="check" hidden>
-      <h2>Proveri simbole <span id="dec-count" class="small"></span></h2>
+      <h2>Proveri pročitano <span id="dec-count" class="small"></span></h2>
       <p class="small" id="check-help"></p>
       <div id="lines"></div>
-      <button id="add">Dodaj simbol na kraj</button>
+      <button id="add">Dodaj na kraj</button>
       <div class="key">
         <label for="dkey">Ključ za ovaj tekst</label>
         <div class="row"><input id="dkey" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="4 – 17 – 0 – 23"><button id="dash" aria-label="Sledeći broj">–</button></div>
@@ -80,14 +92,15 @@
     </div>
   </section>
 </main>
-<dialog id="ed" aria-label="Ispravi simbol">
+<dialog id="ed" aria-label="Ispravi znak">
   <canvas id="ed-cv" width="280" height="110"></canvas>
   <div id="ed-now"></div>
+  <div class="pad seven" id="ed-let" role="group" aria-label="Slovo"></div>
   <div class="pad" id="ed-base" role="group" aria-label="Oblik"></div>
   <div class="pad six" id="ed-mark" role="group" aria-label="Oznaka"></div>
   <button class="primary" id="ed-ok">Gotovo</button>
   <div class="row"><button id="ed-before">+ Ispred</button><button id="ed-after">+ Iza</button><button id="ed-del" class="danger">Obriši</button></div>
 </dialog>
-<script src="cipher.js"></script><script src="model.js"></script><script src="recognize.js"></script><script src="pdf.js"></script><script src="app.js"></script>
+<script src="cipher.js"></script><script src="glyphs.js"></script><script src="model.js"></script><script src="model-lat.js"></script><script src="recognize.js"></script><script src="pdf.js"></script><script src="app.js"></script>
 </body>
 </html>
