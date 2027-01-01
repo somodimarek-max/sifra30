@@ -18,52 +18,73 @@
 <header>
   <h1>Šifra 30</h1>
   <nav role="tablist">
-    <button role="tab" id="tab-enc" aria-controls="enc" aria-selected="true">Šifruj</button>
-    <button role="tab" id="tab-dec" aria-controls="paper" aria-selected="false">Otključaj</button>
+    <button role="tab" id="tab-enc" aria-controls="enc" aria-selected="true">Napiši ciljeve</button>
+    <button role="tab" id="tab-dec" aria-controls="paper" aria-selected="false">Otvori kapsulu</button>
   </nav>
 </header>
 <main>
   <section id="enc" role="tabpanel" aria-labelledby="tab-enc">
-    <label for="plain">Tekst na srpskom</label>
-    <textarea id="plain" rows="5" lang="sr-Cyrl" autocomplete="off" spellcheck="false" placeholder="Нпр. Видимо се у петак у 18"></textarea>
-    <p class="small" id="enc-len" role="status"></p>
-    <p class="small">Ako kucaš latinicom, tekst se sam prebacuje u ćirilicu.</p>
-    <button class="primary" id="do-enc">Šifruj sa novim ključem</button>
-    <p class="msg" id="enc-msg" role="status"></p>
+    <div id="enc-form">
+      <p>Upiši ciljeve jedan po jedan, koliko god želiš. Svako pravi svoj list i dobija svoj ključ.</p>
+      <div class="two"><div><label for="who">Ime</label><input id="who" lang="sr-Cyrl" autocomplete="off" maxlength="16"></div><div><label for="year">Godina</label><input id="year" inputmode="numeric" maxlength="4" autocomplete="off"></div></div>
+      <div id="goals"></div>
+      <button id="add-goal">+ Dodaj cilj</button>
+      <button class="primary" id="do-enc">Zaključaj ciljeve</button>
+      <p class="msg" id="enc-msg" role="status"></p>
+      <p class="small">Ako kucaš latinicom, tekst se sam prebacuje u ćirilicu.</p>
+    </div>
     <div id="enc-out" hidden>
       <div class="key">
-        <h2>Tvoj tajni ključ</h2>
+        <h2>1. Sačuvaj ključ</h2>
         <p id="key" class="keytext"></p>
-        <div class="row"><button id="key-show">Prikaži</button><button id="key-copy">Kopiraj ključ</button></div>
-        <p class="small">Ključ se nigde ne čuva. Zapiši ga pre nego što zatvoriš aplikaciju ili šifruješ nov tekst, i ne drži ga uz papir.</p>
+        <div class="row"><button id="key-show">Prikaži</button><button id="key-copy">Kopiraj</button></div>
+        <button class="primary" id="card-save">Sačuvaj karticu sa ključem</button>
+        <button id="card-print">Odštampaj karticu</button>
+        <p class="small">Čuvaj ključ na dva mesta kod kuće, nikako u kapsuli. Aplikacija ga ne pamti, a bez njega niko ne može da pročita ciljeve.</p>
       </div>
-      <h2>Prepiši na papir <span id="enc-count" class="small"></span></h2>
+      <h2>2. Napravi list za kapsulu</h2>
+      <p class="small">Odštampaj ga, ili prepiši velikim štampanim slovima, po 10 u redu. Posle svakog broja počni nov red; brojeve ne moraš da pišeš.</p>
       <div id="sheet" class="paper"></div>
-      <button id="code-copy">Kopiraj šifrovani tekst</button>
-      <button id="print">Odštampaj slova</button>
-      <button id="pdf">Sačuvaj PDF za štampu</button>
+      <button id="print">Odštampaj list</button>
+      <button id="pdf">Sačuvaj PDF lista</button>
+      <button id="code-copy">Kopiraj slova</button>
       <p class="small" id="print-msg" role="status"></p>
-      <p class="small">Na papir prepisuj velikim štampanim slovima, razdvojeno. Ključ se ne štampa, zapiši ga odvojeno.</p>
+      <h2>3. Isprobaj pre zakopavanja</h2>
+      <p class="small">Uslikaj gotov list i upiši ključ sa kartice. Aplikacija će reći da li se svaki red čita.</p>
+      <button class="primary" id="do-probe">Isprobaj čitanje lista</button>
+      <div id="app-copy">
+        <h2>4. Sačuvaj aplikaciju</h2>
+        <p class="small">Jedna datoteka koja otključava ciljeve i bez interneta, ako ova adresa jednom nestane.</p>
+        <button id="save-app">Sačuvaj aplikaciju</button>
+        <p class="small" id="app-msg" role="status"></p>
+      </div>
+      <h2>Pre zakopavanja</h2>
+      <p class="small">Piši grafitnom olovkom ili štampaj laserski, jer se mastilo razliva. List stavi u plastičnu foliju, pa u teglu ili kutiju koja dobro zaptiva.</p>
+      <button id="next-person">Nov list za drugu osobu</button>
+      <button class="link" id="edit-goals">Izmeni ove ciljeve</button>
     </div>
+    <div id="card" aria-hidden="true"></div>
   </section>
 
   <section id="paper" role="tabpanel" aria-labelledby="tab-dec" hidden>
     <div id="start">
-      <p>Uslikaj papir odozgo, uz dobro svetlo. Slika ostaje na tvom telefonu.</p>
-      <label class="btn primary">Uslikaj papir<input type="file" id="cam" accept="image/*" capture="environment"></label>
+      <p id="probe-note" class="note" hidden>Proba čitanja: uslikaj list koji ide u kapsulu.</p>
+      <p>Uslikaj list odozgo, uz dobro svetlo. Slika ostaje na tvom telefonu.</p>
+      <label class="btn primary">Uslikaj list<input type="file" id="cam" accept="image/*" capture="environment"></label>
       <label class="btn">Izaberi iz galerije<input type="file" id="gal" accept="image/*"></label>
-      <button id="manual">Upiši ili nalepi tekst</button>
+      <button id="manual">Upiši slova sa lista</button>
       <p class="msg" id="start-msg" role="status"></p>
     </div>
     <div id="typed" hidden>
-      <label for="code">Šifrovani tekst</label>
+      <label for="code">Slova sa lista</label>
+      <p class="small">Svaki red sa lista upiši u novi red.</p>
       <textarea id="code" rows="6" autocomplete="off" autocorrect="off" autocapitalize="characters" lang="sr-Cyrl" spellcheck="false" placeholder="Npr. ПБТГЂ КЛЕОЖ"></textarea>
       <button class="primary" id="typed-ok">Nastavi</button>
       <button id="typed-back">Nazad</button>
       <p class="msg" id="typed-msg" role="status"></p>
     </div>
     <div id="crop" hidden>
-      <h2>Uokviri samo šifrovani tekst</h2>
+      <h2>Uokviri samo slova</h2>
       <p class="small">Povuci uglove tako da u okvir ne uđu ivice papira i pozadina.</p>
       <canvas id="crop-cv"></canvas>
       <button class="primary" id="read">Pročitaj</button>
@@ -74,23 +95,22 @@
       <h2>Proveri pročitano <span id="dec-count" class="small"></span></h2>
       <p class="small" id="check-help"></p>
       <div id="lines"></div>
-      <button id="add">Dodaj na kraj</button>
+      <button id="more-photo">Dodaj još jednu sliku lista</button>
+      <p class="small">Ako list ima više strana, slikaj ih redom.</p>
+      <button id="add">Dodaj slovo na kraj</button>
       <div class="key">
-        <label for="dkey">Ključ za ovaj tekst</label>
+        <label for="dkey">Ključ za ovaj list</label>
         <div class="row"><input id="dkey" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="4 – 17 – 0 – 23"><button id="dash" aria-label="Sledeći broj">–</button></div>
         <p class="small" id="dkey-info">Posle svakog broja pritisni crticu.</p>
       </div>
-      <button class="primary" id="do-dec">Otključaj tekst</button>
+      <button class="primary" id="do-dec">Otključaj ciljeve</button>
       <p class="msg" id="dec-msg" role="status"></p>
-      <button id="old-way" hidden>Ovo je šifra iz prethodne verzije</button>
+      <div id="probe-out" role="status"></div>
+      <button id="probe-end" hidden>Završi probu i vrati se na list</button>
       <div id="dec-out" hidden>
-        <div class="stage"><canvas id="paper-stage" role="img"></canvas></div>
-        <button id="re-anim">Ponovi animaciju</button>
-        <div id="dec-text">
-        <label for="result">Otključan tekst</label>
-        <textarea id="result" rows="6" spellcheck="false" autocomplete="off"></textarea>
-        <button id="res-copy">Kopiraj tekst</button>
-        </div>
+        <div id="opened"></div>
+        <button id="skip">Prikaži sve odmah</button>
+        <div id="after"><button id="re-anim">Ponovi animaciju</button><button id="res-copy">Kopiraj ciljeve</button></div>
       </div>
       <button id="restart">Počni ispočetka</button>
     </div>
@@ -104,7 +124,7 @@
   <button class="primary" id="ed-ok">Gotovo</button>
   <div class="row"><button id="ed-before">+ Ispred</button><button id="ed-after">+ Iza</button><button id="ed-del" class="danger">Obriši</button></div>
 </dialog>
-<script src="cipher.js"></script><script src="words.js"></script><script src="pack.js"></script><script src="glyphs.js"></script><script src="model-cyr.js"></script><script src="recognize.js"></script>
+<script src="cipher.js"></script><script src="words.js"></script><script src="pack.js"></script><script src="capsule.js"></script><script src="glyphs.js"></script><script src="model-cyr.js"></script><script src="recognize.js"></script>
 <script src="pdf.js"></script><script src="reveal.js"></script><script src="app.js"></script><script src="paper.js"></script>
 </body>
 </html>

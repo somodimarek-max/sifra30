@@ -35,8 +35,8 @@
     if (c === ' ' && isW(s[i + 1])) return 0; if (c === '\n' && isW(s[i + 1])) return 10;
     return ONE;
   }
-  function walk(io, s) {
-    const enc = s !== undefined; let out = '', i = 0, tab = START, sent = true, prev = '';
+  function walk(io, s, mid) {   // mid: nastavak rečenice iz prethodnog reda
+    const enc = s !== undefined; let out = '', i = 0, tab = START, sent = !mid, prev = '';
     for (let guard = 0; guard < 600; guard++) {
       const g = io(tab, enc ? gapAt(s, i) : 0); tab = SEP;
       if (g === ONE) { const c = RAW[io(even(RAW.length), enc ? RAW.indexOf(s[i]) : 0)]; out += c; i++; if ('.!?'.includes(c)) sent = true; prev = ''; tab = START; continue; }
@@ -66,17 +66,17 @@
     let s = ''; for (const c of t) { if (c === '\n' || isW(c) || RAW.includes(c)) s += c; else drop.add(c); }
     return { s: s.replace(/ {2,}/g, ' ').replace(/\n(?![\p{L}\d])/gu, ' ').trim(), dropped: [...drop] };
   }
-  function encode(text) {
+  function encode(text, mid) {
     const { s, dropped } = clean(text); if (!/[\p{L}\d]/u.test(s)) return { digits: [], text: '', dropped };
     let lo = 0n, wd = 1n, D = 1n; const io = (t, x) => { const a = t.c[x], f = t.c[x + 1] - a; if (!(f > 0)) throw Error('model'); const T = BigInt(t.t); lo = lo * T + BigInt(a) * wd; wd *= BigInt(f); D *= T; return x; };
-    const shown = walk(io, s); if (shown === null) return { digits: null, text: s, dropped };
+    const shown = walk(io, s, mid); if (shown === null) return { digits: null, text: s, dropped };
     let p = 1n; for (let n = 0; ; n++, p *= N) { const v = (lo * p + D - 1n) / D; if (v * D < (lo + wd) * p && v < p) { const d = []; let x = v; for (let k = 0; k < n; k++) { d.unshift(Number(x % N)); x /= N; } return { digits: d, text: shown, dropped }; } }
   }
-  function decode(digits) {
+  function decode(digits, mid) {
     let num = 0n, den = 1n; for (const d of digits) { num = num * N + BigInt(d); den *= N; }
     const io = t => { const T = BigInt(t.t), v = Number(num * T / den); let a = 0, b = t.c.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (t.c[m] <= v) a = m; else b = m; } num = num * T - BigInt(t.c[a]) * den; den *= BigInt(t.c[a + 1] - t.c[a]); return a; };
-    const s = walk(io); if (s === null) return null;
-    const r = encode(s).digits; return r && r.length === digits.length && r.every((x, i) => x === digits[i]) ? s : null;   // mora da da istu šifru
+    const s = walk(io, undefined, mid); if (s === null) return null;
+    const r = encode(s, mid).digits; return r && r.length === digits.length && r.every((x, i) => x === digits[i]) ? s : null;   // mora da da istu šifru
   }
   const api = { encode, decode, clean, size: words.length };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

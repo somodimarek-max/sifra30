@@ -7,7 +7,7 @@
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
   // Najveći font pri kom tekst staje; dugačak tekst dobija viši prostor umesto sitnih slova.
-  function layout(text, W) {
+  function layout(text, W, low) {   // low: najmanja visina
     const g = document.createElement('canvas').getContext('2d'), pad = 14, max = W - 2 * pad;
     g.font = `600 20px ${FONT}`; const long = text.split(/\s+/).some(w => g.measureText(w).width > max);   // tekst bez razmaka mora da se prelomi
     for (let fs = long ? 34 : 54; ; fs -= 2) {
@@ -21,7 +21,7 @@
         out.push(line);
       }
       const lh = Math.round(fs * 1.35), th = out.length * lh;
-      if (fs <= 20 || ((long || !broke) && th <= W - 2 * pad)) { const H = Math.max(W, th + 2 * pad); return { fs, lh, lines: out, H, top: (H - th) / 2 }; }
+      if (fs <= 20 || ((long || !broke) && th <= low - 2 * pad)) { const H = Math.max(low, th + 2 * pad); return { fs, lh, lines: out, H, top: (H - th) / 2 }; }
     }
   }
   function writeText(g, L, W) { g.font = `600 ${L.fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; L.lines.forEach((l, i) => g.fillText(l, W / 2, L.top + (i + .5) * L.lh)); }
@@ -32,8 +32,8 @@
     for (let st = 1.5; ; st += .25) { const p = []; for (let y = st / 2; y < L.H; y += st) for (let x = st / 2; x < W; x += st) if (d[(Math.floor(y * k) * c.width + Math.floor(x * k)) * 4 + 3] > 110) p.push([x, y]); if (p.length <= limit) return { p, st }; }
   }
 
-  function play(cv, q, text, quick) {
-    const me = ++run, W = Math.round(cv.parentElement.clientWidth), dpr = Math.min(2, root.devicePixelRatio || 1), L = layout(text, W), A = layout(q, W), H = Math.max(L.H, A.H);
+  function play(cv, q, text, quick, low) {
+    const me = ++run, W = Math.round(cv.parentElement.clientWidth), dpr = Math.min(2, root.devicePixelRatio || 1), B0 = low || W, L = layout(text, W, B0), A = layout(q, W, B0), H = Math.max(L.H, A.H);
     for (const l of [L, A]) if (l.H < H) { l.top += (H - l.H) / 2; l.H = H; }
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; cv.setAttribute('aria-label', text);
     const g = cv.getContext('2d'); g.scale(dpr, dpr);
