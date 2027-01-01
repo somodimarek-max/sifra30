@@ -51,14 +51,15 @@
     return { nh: j.nh, W1: dec(j.W1, j.s1), b1: Float32Array.from(j.b1), W2: dec(j.W2, j.s2), b2: Float32Array.from(j.b2) };
   }
 
-  function toGray(rgba, w, h) {
+  function toGray(rgba, w, h, blue) {   // blue: plave štampane linije nestaju u plavom kanalu
     const g = new Float32Array(w * h);
+    if (blue) { for (let i = 0; i < g.length; i++) g[i] = rgba[4 * i + 2]; return g; }
     for (let i = 0; i < g.length; i++) g[i] = .3 * rgba[4 * i] + .59 * rgba[4 * i + 1] + .11 * rgba[4 * i + 2];
     return g;
   }
 
   // Lokalni prag sa histerezom: slab trag ostaje samo ako je vezan za jači.
-  function binarize(g, w, h) {
+  function binarize(g, w, h, hi = .8, lo = .89) {
     const I = new Float64Array((w + 1) * (h + 1));
     for (let y = 0; y < h; y++) { let r = 0; for (let x = 0; x < w; x++) { r += g[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + r; } }
     const rad = Math.max(12, Math.round(Math.max(w, h) / 45)), m = new Uint8Array(w * h);
@@ -66,7 +67,7 @@
       const a = Math.max(0, x - rad), b = Math.min(w, x + rad + 1), c = Math.max(0, y - rad), d = Math.min(h, y + rad + 1);
       const mean = (I[d * (w + 1) + b] - I[c * (w + 1) + b] - I[d * (w + 1) + a] + I[c * (w + 1) + a]) / ((b - a) * (d - c));
       const r = g[y * w + x] / (mean + 1);
-      m[y * w + x] = r < .80 ? 2 : r < .89 ? 1 : 0;
+      m[y * w + x] = r < hi ? 2 : r < lo ? 1 : 0;
     }
     return m;
   }
@@ -171,8 +172,8 @@
     return { s: e.s, sym };
   }
 
-  function recognize(gray, w, h, net) {
-    const raw = components(binarize(gray, w, h), w, h), all = raw.filter(q => !q.edge);
+  function recognize(gray, w, h, net, hi, lo) {
+    const raw = components(binarize(gray, w, h, hi, lo), w, h), all = raw.filter(q => !q.edge);
     const mx = Math.max(w, h);
     const sh = all.filter(q => { const a = q.x1 - q.x0 + 1, b = q.y1 - q.y0 + 1; return a > mx / 120 && b > mx / 120 && a < mx / 3 && b < mx / 3 && a / b > .55 && a / b < 1.8; });
     if (!sh.length) return { symbols: [], H: 0 };
