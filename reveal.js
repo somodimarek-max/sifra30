@@ -1,4 +1,4 @@
-/* Animacija: šifrovana slova (ili raniji QR kod) se raspadnu u tačkice, zavrtlože i sklope u tekst. */
+/* Animacija: šifrovana slova se raspadnu u tačkice, zavrtlože i sklope u tekst. */
 (function (root) {
   'use strict';
   const INK = [31, 42, 55], RED = [196, 62, 36], FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -33,17 +33,17 @@
   }
 
   function play(cv, q, text, quick) {
-    const me = ++run, W = Math.round(cv.parentElement.clientWidth), dpr = Math.min(2, root.devicePixelRatio || 1), L = layout(text, W), A = typeof q === 'string' ? layout(q, W) : null, H = Math.max(L.H, A ? A.H : 0);
-    for (const l of [L, A]) if (l && l.H < H) { l.top += (H - l.H) / 2; l.H = H; }
+    const me = ++run, W = Math.round(cv.parentElement.clientWidth), dpr = Math.min(2, root.devicePixelRatio || 1), L = layout(text, W), A = layout(q, W), H = Math.max(L.H, A.H);
+    for (const l of [L, A]) if (l.H < H) { l.top += (H - l.H) / 2; l.H = H; }
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; cv.setAttribute('aria-label', text);
     const g = cv.getContext('2d'); g.scale(dpr, dpr);
     const final = a => { g.globalAlpha = a; g.fillStyle = TONE[0]; writeText(g, L, W); g.globalAlpha = 1; };
     if (quick) { g.clearRect(0, 0, W, H); final(1); return Promise.resolve(); }
-    const src = A && targets(A, W, 6000), s = A ? src.st : W / (q.n + 8), mod = A ? src.p : []; if (!A) for (let y = 0; y < q.n; y++) for (let x = 0; x < q.n; x++) if (q.m[y * q.n + x]) mod.push([(x + 4.5) * s, (y + 4.5) * s]);
+    const src = targets(A, W, 6000), s = src.st, mod = src.p;
     for (let i = mod.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mod[i], mod[j]] = [mod[j], mod[i]]; }
     const T = targets(L, W, 6000), n = Math.max(T.p.length, mod.length), P = [];
     for (let i = 0; i < n; i++) {
-      const [x, y] = mod[i % mod.length], [X, Y] = T.p[T.p.length >= mod.length ? i : Math.floor(i * T.p.length / n)], r = Math.hypot(x - W / 2, y - (A ? H : W) / 2) / W;
+      const [x, y] = mod[i % mod.length], [X, Y] = T.p[T.p.length >= mod.length ? i : Math.floor(i * T.p.length / n)], r = Math.hypot(x - W / 2, y - H / 2) / W;
       const go = 650 + r * 500 + Math.random() * 350, end = 2300 + (Y / H * .55 + X / W * .45) * 1100 + Math.random() * 250, an = Math.random() * 6.28, am = W * (.1 + Math.random() * .22);
       P.push({ x, y, X, Y, go, len: end - go, ax: Math.cos(an) * am, ay: Math.sin(an) * am, tw: (Math.random() < .5 ? -1 : 1) * (1 + Math.random()) });
     }
@@ -54,7 +54,6 @@
         if (me !== run) return done(); if (t0 === null) t0 = now; const t = now - t0;
         g.clearRect(0, 0, W, H);
         if (t < END + FADE) {
-          const paper = A ? 0 : Math.max(0, 1 - Math.max(0, t - 650) / 700); if (paper) { g.globalAlpha = paper; g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); g.globalAlpha = 1; }
           const B = TONE.map(() => []), wob = t < 650 ? Math.sin(t / 28) * 1.6 * Math.min(1, t / 400) : 0;
           for (const p of P) {
             const u = Math.max(0, Math.min(1, (t - p.go) / p.len)), e = ease(u), b = Math.sin(Math.PI * u), c = Math.cos(p.tw * u * 3), z = Math.sin(p.tw * u * 3), d = s + (T.st - s) * e + b * .6;

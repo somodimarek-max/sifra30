@@ -1,8 +1,7 @@
-/* Prepoznavanje rukom pisanih simbola Šifre 30. Sve se računa na uređaju. */
+/* Prepoznavanje rukom pisanih slova Šifre 30. Sve se računa na uređaju. */
 (function (root) {
   'use strict';
   const G = 24, WIN = 1.7;            // mreža 24x24 pokriva 1.7 visina osnovnog oblika
-  const NC = 12, JUNK = 11;           // 0-4 oblici, 5-10 oznake, 11 ostalo
 
   // pts: [x,y,x,y...] tačke mastila; isecak centriran na (cx,cy), zarotiran za -ang
   function raster(pts, H, ang) {
@@ -111,7 +110,7 @@
     return best;
   }
 
-  function makeLines(comps, H, ang, letters) {
+  function makeLines(comps, H, ang) {
     const c = Math.cos(ang), s = Math.sin(ang), lines = [];
     const it = comps.map(q => { const X = (q.x0 + q.x1) / 2, Y = (q.y0 + q.y1) / 2; return { ...q, X: X * c + Y * s, Y: -X * s + Y * c, hh: q.y1 - q.y0 + 1, ww: q.x1 - q.x0 + 1 }; }).sort((a, b) => a.X - b.X);
     const big = it.filter(q => q.hh > .55 * H && q.ww > .3 * H || q.hh > .8 * H);
@@ -124,12 +123,10 @@
     for (const q of it) {
       if (big.includes(q)) continue;
       let b = null, bd = .85 * H;
-      // Kvačica pripada slovu tačno ispod nje, a ne redu iznad.
-      if (letters) {
-        let g = .7 * H;
-        for (const l of lines) for (const p of l.a) { const d = p.y0 - q.y1; if (big.includes(p) && q.X > p.X - .5 * p.ww - .1 * H && q.X < p.X + .5 * p.ww + .1 * H && d > -.25 * H && d < g && q.Y < p.Y - .3 * p.hh) { g = d; b = l; } }
-        if (b) { b.a.push(q); continue; }
-      }
+      // Mali odvojen trag pripada slovu tačno ispod njega, a ne redu iznad.
+      let g = .7 * H;
+      for (const l of lines) for (const p of l.a) { const d = p.y0 - q.y1; if (big.includes(p) && q.X > p.X - .5 * p.ww - .1 * H && q.X < p.X + .5 * p.ww + .1 * H && d > -.25 * H && d < g && q.Y < p.Y - .3 * p.hh) { g = d; b = l; } }
+      if (b) { b.a.push(q); continue; }
       for (const l of lines) {
         const near = l.at.slice().sort((u, v) => Math.abs(u[0] - q.X) - Math.abs(v[0] - q.X)).slice(0, 3);
         if (Math.abs(near[0][0] - q.X) > 3 * H) continue;
@@ -139,67 +136,6 @@
     }
     for (const l of lines) { l.a.sort((a, b) => a.X - b.X); l.y = median(l.at.map(a => a[1])); }
     return lines.sort((a, b) => a.y - b.y);
-  }
-
-  function decodeLine(atoms, H, ang, net) {
-    const n = atoms.length, cache = new Map();
-    const cls = p => forward(net, raster(p, H, ang));
-    const pick = (o, B) => { let b = B ? 0 : 5; for (let c = B ? 0 : 5; c < (B ? 5 : 11); c++) if (o[c] > o[b]) b = c; return { c: b, p: o[b], o }; };
-    const seg = (i, k) => {
-      const key = i * 4 + k; if (cache.has(key)) return cache.get(key);
-      const a = atoms.slice(i, i + k), b = bbox(a);
-      const r = (b.x1 - b.x0 > 1.75 * H || b.y1 - b.y0 > 2.3 * H) ? null : { o: cls(join(a)), b };
-      cache.set(key, r); return r;
-    };
-    // Spojen oblik i oznaka: probaj nekoliko rezova, i uspravnih i kosih.
-    const splits = i => {
-      const q = atoms[i]; if (q.x1 - q.x0 < 1.1 * H || q.x1 - q.x0 > 2.7 * H) return [];
-      const out = [], cy = (q.y0 + q.y1) / 2;
-      for (const sl of [0, .35]) {
-        const cand = [];
-        for (let x = q.x0 + .15 * H; x < q.x1 - .1 * H; x += Math.max(1, H / 24)) {
-          let ink = 0; for (let t = 0; t < q.p.length; t += 2) if (Math.abs(q.p[t] + sl * (q.p[t + 1] - cy) - x) < H / 24) ink++;
-          cand.push([ink, x]);
-        }
-        cand.sort((a, b) => a[0] - b[0]);
-        for (const [, x] of cand.slice(0, 9)) {
-          const L = [], R = [];
-          for (let t = 0; t < q.p.length; t += 2) (q.p[t] + sl * (q.p[t + 1] - cy) < x ? L : R).push(q.p[t], q.p[t + 1]);
-          if (L.length > 10 && R.length > 10) out.push([{ o: cls(L), b: bboxPts(L) }, { o: cls(R), b: bboxPts(R) }]);
-        }
-      }
-      return out;
-    };
-    const lg = p => Math.log(p + 1e-4), D = Array.from({ length: n + 1 }, () => [null, null]);
-    const relax = (i, st, s, from, add) => { if (!D[i][st] || s > D[i][st].s) D[i][st] = { s, from, add }; };
-    D[0][0] = { s: 0, from: null, add: [] };
-    for (let i = 0; i <= n; i++) {
-      // nedostaje oblik ili oznaka -> ostaje prazno mesto da se niz ne pomeri
-      for (const st of [0, 1, 0]) if (D[i][st]) relax(i, 1 - st, D[i][st].s - 7, D[i][st], [{ c: -1, p: 0, st }]);
-      if (i === n) break;
-      const sp = splits(i);
-      for (const st of [0, 1]) {
-        const d = D[i][st]; if (!d) continue;
-        for (let k = 1; k <= 3 && i + k <= n; k++) {
-          const r = seg(i, k); if (!r) continue;
-          const t = pick(r.o, !st); relax(i + k, 1 - st, d.s + lg(t.p) - (k - 1) * .15, d, [{ ...t, b: r.b, st }]);
-        }
-        for (const [a, b] of sp) { const u = pick(a.o, !st), v = pick(b.o, !!st); relax(i + 1, st, d.s + lg(u.p) + lg(v.p) - 1, d, [{ ...u, b: a.b, st }, { ...v, b: b.b, st: 1 - st }]); }
-        const q = atoms[i], sz = Math.max(q.x1 - q.x0, q.y1 - q.y0) / H, j = seg(i, 1);
-        // jasan oblik ili oznaka se ne sme tiho izbaciti: bolje prazno (crveno) polje
-        const solid = j && sz > .3 && Math.max(...j.o.slice(0, 11)) > .6 ? 8 : 0;
-        relax(i + 1, st, d.s - 3 - solid - 4 * Math.min(1, sz), d, []);
-      }
-    }
-    const e = D[n][0]; if (!e) return { s: -99, sym: [] };
-    const parts = []; for (let d = e; d; d = d.from) parts.unshift(...d.add);
-    const sym = [];
-    for (let i = 0; i + 1 < parts.length; i += 2) {
-      const a = parts[i], m = parts[i + 1], bs = [a.b, m.b].filter(Boolean);
-      if (!bs.length) continue;
-      sym.push({ base: a.c, mark: m.c < 0 ? -1 : m.c - 5, conf: Math.min(a.p, m.p), box: bbox(bs) });
-    }
-    return { s: e.s, sym };
   }
 
   // Red slova: svako slovo je 1-4 traga (npr. slovo i kvačica), ili pola spojenog traga.
@@ -235,7 +171,7 @@
     return { s: e.s, sym };
   }
 
-  function recognize(gray, w, h, net, letters) {
+  function recognize(gray, w, h, net) {
     const raw = components(binarize(gray, w, h), w, h), all = raw.filter(q => !q.edge);
     const mx = Math.max(w, h);
     const sh = all.filter(q => { const a = q.x1 - q.x0 + 1, b = q.y1 - q.y0 + 1; return a > mx / 120 && b > mx / 120 && a < mx / 3 && b < mx / 3 && a / b > .55 && a / b < 1.8; });
@@ -249,8 +185,8 @@
       const ok = all.filter(c => c.x1 - c.x0 < 3 * H && c.y1 - c.y0 < 2.4 * H && Math.max(c.x1 - c.x0, c.y1 - c.y0) >= .07 * H);
       const ang = skew(ok.filter(c => c.y1 - c.y0 > .55 * H), H);
       let s = 0, symbols = [], ln = 0;
-      for (const l of makeLines(ok, H, ang, letters)) {
-        const r = (letters ? decodeLetters : decodeLine)(l.a, H, ang, net);
+      for (const l of makeLines(ok, H, ang)) {
+        const r = decodeLetters(l.a, H, ang, net);
         const good = r.sym.filter(t => t.conf > .5).length;
         if (!r.sym.length || (good < r.sym.length * .35 && r.s < -5 * r.sym.length)) { s -= 2; continue; }   // mrlja, ivica papira...
         for (const t of r.sym) symbols.push({ ...t, line: ln });
@@ -264,7 +200,7 @@
     return best;
   }
 
-  const api = { G, WIN, NC, JUNK, raster, forward, loadNet, toGray, recognize, binarize, components };
+  const api = { G, WIN, raster, forward, loadNet, toGray, recognize, binarize, components };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Recognizer = api;
 })(typeof self !== 'undefined' ? self : globalThis);

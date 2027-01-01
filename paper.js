@@ -1,20 +1,13 @@
 'use strict';
-/* Čitanje papira: ćirilica (glavna), ranija latinica i stari simboli. */
-const C = Cipher, R = Recognizer;
+/* Čitanje ćirilične šifre sa papira. */
+const L = Cipher, R = Recognizer;
 const SURE = .9;
-let L = C.cyr, kind = 'cyr';                        // 'cyr' = ćirilica, 'lat' = ranija latinica, 'sym' = stari simboli
-const SYM = () => kind === 'sym';
-const nets = {}, getNet = () => nets[kind] = nets[kind] || R.loadNet({ cyr: SIFRA_MODEL_CYR, lat: SIFRA_MODEL_LAT, sym: SIFRA_MODEL }[kind]);
-const scheme = () => !SYM() ? L : C;
+let net = null;
+const getNet = () => net = net || R.loadNet(SIFRA_MODEL_CYR);
 
-/* ---- crtanje simbola ---- */
-const BASE_SVG = ['<circle cx="11" cy="14" r="8"/>', '<path d="M11 5.5 19.5 22h-17z"/>', '<path d="M3 6h16v16H3z"/>', '<path d="M11 4l8.5 10L11 24 2.500 14z"/>', '<path d="M4 23V13a7 7 0 0 1 14 0v10"/>'];
-const MARK_SVG = ['<circle class="d" cx="30" cy="14" r="3"/>', '<path d="M30 4v20"/>', '<circle class="d" cx="30" cy="9" r="2.300"/><circle class="d" cx="30" cy="19" r="2.300"/>', '<path d="M34.500 4 25.500 24"/>', '<path d="M30 9v10M25 14h10"/>', '<path d="M26 10l8 8M34 10l-8 8"/>'];
-const svg = (b, m, box = '0 0 38 28') => `<svg viewBox="${box}" aria-hidden="true">${b < 0 ? '' : BASE_SVG[b]}${m < 0 ? '' : MARK_SVG[m]}</svg>`;
-const draw = s => !SYM() ? (s.c < 0 ? '<svg viewBox="-4 -9 24 34"></svg>' : letterSvg(L.LETTERS[s.c])) : svg(s.base, s.mark);
-const code = s => !SYM() ? s.c : bad(s) ? -1 : s.base * 6 + s.mark;
-const BN = ['krug', 'trougao', 'kvadrat', 'romb', 'luk'], MN = ['tačka', 'uspravna crta', 'dve tačke', 'kosa crta', 'plus', 'iks'];
-const say = s => !SYM() ? (s.c < 0 ? 'nepoznato slovo' : L.LETTERS[s.c]) : (s.base < 0 ? 'nepoznat oblik' : BN[s.base]) + ', ' + (s.mark < 0 ? 'nepoznata oznaka' : MN[s.mark]);
+const draw = s => s.c < 0 ? '<svg viewBox="-4 -9 24 34"></svg>' : letterSvg(L.LETTERS[s.c]);
+const code = s => s.c, bad = s => s.c < 0, say = s => s.c < 0 ? 'nepoznato slovo' : L.LETTERS[s.c];
+
 /* ---- slika i okvir ---- */
 let clipped = false, img = null, rect = null, crop = null, lines = [];
 const show = s => { for (const k of ['start', 'typed', 'crop', 'check']) $(k).hidden = k !== s; scrollTo(0, 0); };
@@ -39,8 +32,8 @@ function findPaper() {
   return [q(best.xs, .005) / w, q(best.ys, .005) / h, (q(best.xs, .995) + 1) / w, (q(best.ys, .995) + 1) / h];
 }
 const cut = (r, max) => scaled(img, r[0] * img.width, r[1] * img.height, (r[2] - r[0]) * img.width, (r[3] - r[1]) * img.height, max);
-const scan = c => R.recognize(R.toGray(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height), c.width, c.height, getNet(), !SYM());
-// Početni okvir oko simbola nađenih na papiru; korisnik ga uvek može pomeriti.
+const scan = c => R.recognize(R.toGray(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height), c.width, c.height, getNet());
+// Početni okvir oko slova nađenih na papiru; korisnik ga uvek može pomeriti.
 function findFrame() {
   const p = findPaper(), c = cut(p, 1500), r = scan(c), H = r.H, L = [];
   for (const s of r.symbols) if (s.conf > .6) (L[s.line] = L[s.line] || []).push(s.box);
@@ -94,23 +87,20 @@ $('read').onclick = () => {
   }, 30);
 };
 $('crop-back').onclick = () => { img = null; show('start'); };
-for (const r of document.getElementsByName('kind')) r.onchange = () => { kind = r.value; if (!SYM()) { L = C[kind]; letterPad(); } $('manual').textContent = !SYM() ? 'Upiši ili nalepi tekst' : 'Unesi simbole ručno'; };
 $('manual').onclick = () => {
   crop = null; $('typed-msg').textContent = '';
-  if (!SYM()) return show('typed');
-  lines = [[]]; openCheck(); edit(null, 0, 0);
+  show('typed');
 };
 $('typed-back').onclick = () => show('start');
 $('typed-ok').onclick = () => {
   const t = $('code').value.normalize('NFKC').toUpperCase().replace(/[\s.,;:\-–—]+/g, ''), wrong = [...new Set([...t].filter(c => !L.LETTERS.includes(c)))];
-  if (!t || wrong.length) return $('typed-msg').textContent = /[A-ZČĆŠŽĐ]/.test(t) && kind === 'cyr' ? 'Ovde ima latiničnih slova. Uključi ćiriličnu tastaturu, a za raniji papir izaberi „Ranija latinica“.' : t ? `Ovih znakova nema u šifri: ${wrong.join(' ')}. Ispravi ih, jer bi preskakanje pokvarilo prevod.` : 'Upiši šifrovani tekst.';
+  if (!t || wrong.length) return $('typed-msg').textContent = /[A-ZČĆŠŽĐ]/.test(t) ? 'Ovde ima latiničnih slova. Uključi ćiriličnu tastaturu.' : t ? `Ovih znakova nema u šifri: ${wrong.join(' ')}. Ispravi ih, jer bi preskakanje pokvarilo prevod.` : 'Upiši šifrovani tekst.';
   lines = []; [...t].forEach((c, i) => { if (i % 10 === 0) lines.push([]); lines[lines.length - 1].push({ c: L.LETTERS.indexOf(c), conf: 1 }); }); openCheck();
 };
 
 /* ---- provera i ispravljanje ---- */
 function openCheck() { resetResult(); $('dec-msg').textContent = ''; render(); show('check'); }
 function resetResult() { Reveal.stop(); $('dec-out').hidden = true; $('result').value = ''; }
-const bad = s => !SYM() ? s.c < 0 : s.base < 0 || s.mark < 0;
 function render() {
   const all = lines.flat(), un = all.filter(s => bad(s) || s.conf < SURE).length;
   $('dec-count').textContent = `(ukupno ${all.length})`;
@@ -131,21 +121,17 @@ function render() {
 }
 let ed = null;   // {s, i, j, isNew}
 function edit(s, i, j) {
-  ed = { s: s ? { ...s } : { base: -1, mark: -1, c: -1, conf: 1 }, i, j, isNew: !s };
+  ed = { s: s ? { ...s } : { c: -1, conf: 1 }, i, j, isNew: !s };
   const cv = $('ed-cv'), b = s && s.box; cv.hidden = !(crop && b);
   if (!cv.hidden) { const h = (b.y1 - b.y0) * 1.7, w = h * cv.width / cv.height, g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(crop, (b.x0 + b.x1 - w) / 2, (b.y0 + b.y1 - h) / 2, w, h, 0, 0, cv.width, cv.height); g.strokeStyle = '#b3341f'; g.lineWidth = 2; const k = cv.height / h; g.strokeRect(cv.width / 2 - (b.x1 - b.x0) * k / 2 - 5, cv.height / 2 - (b.y1 - b.y0) * k / 2 - 5, (b.x1 - b.x0) * k + 10, (b.y1 - b.y0) * k + 10); }
   $('ed-del').hidden = $('ed-before').hidden = $('ed-after').hidden = ed.isNew;
   $('ed-ok').textContent = ed.isNew ? 'Dodaj' : 'Gotovo'; paintEd(); if (!$('ed').open) $('ed').showModal();
 }
 function paintEd() {
-  $('ed-now').innerHTML = draw(ed.s); $('ed-now').className = SYM() ? 'sym' : 'lat'; $('ed-let').hidden = SYM(); $('ed-base').hidden = $('ed-mark').hidden = !SYM();
+  $('ed-now').innerHTML = draw(ed.s);
   [...$('ed-let').children].forEach((b, k) => b.setAttribute('aria-pressed', k === ed.s.c)); $('ed-ok').disabled = bad(ed.s); $('ed-ok').style.opacity = bad(ed.s) ? .4 : 1;
-  [...$('ed-base').children].forEach((b, k) => b.setAttribute('aria-pressed', k === ed.s.base)); [...$('ed-mark').children].forEach((b, k) => b.setAttribute('aria-pressed', k === ed.s.mark));
 }
-BN.forEach((n, k) => { const b = document.createElement('button'); b.innerHTML = svg(k, -1, '0 2 22 24'); b.setAttribute('aria-label', n); b.onclick = () => { ed.s.base = k; paintEd(); }; $('ed-base').append(b); });
-MN.forEach((n, k) => { const b = document.createElement('button'); b.innerHTML = svg(-1, k, '19 2 22 24'); b.setAttribute('aria-label', n); b.onclick = () => { ed.s.mark = k; paintEd(); }; $('ed-mark').append(b); });
-function letterPad() { $('ed-let').innerHTML = ''; L.LETTERS.forEach((l, k) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { ed.s.c = k; paintEd(); }; $('ed-let').append(b); }); }
-letterPad();
+L.LETTERS.forEach((l, k) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { ed.s.c = k; paintEd(); }; $('ed-let').append(b); });
 function put() { ed.s.conf = 1; lines[ed.i].splice(ed.j, ed.isNew ? 0 : 1, ed.s); resetResult(); render(); }
 $('ed-ok').onclick = () => { const more = ed.isNew && ed.atEnd !== false && !crop; put(); if (more) next(); else $('ed').close(); };
 function next() { let i = lines.length - 1; if (lines[i].length >= 10 && !crop) { lines.push([]); i++; } edit(null, i, lines[i].length); }
@@ -165,15 +151,14 @@ async function animate(quick) {
 $('re-anim').onclick = () => animate();
 $('dash').onpointerdown = e => e.preventDefault();
 $('dash').onclick = () => { const k = $('dkey'); if (/\d\s*$/.test(k.value)) k.value = k.value.trim() + ' – '; k.focus(); k.setSelectionRange(k.value.length, k.value.length); };
-$('dkey').oninput = () => { const k = scheme().parseKey($('dkey').value); $('dkey-info').textContent = k ? `Uneto brojeva: ${k.length}` : `Brojevi su od 0 do ${scheme().LETTERS.length - 1}.` + ' Posle svakog broja pritisni crticu.'; };
+$('dkey').oninput = () => { const k = L.parseKey($('dkey').value); $('dkey-info').textContent = k ? `Uneto brojeva: ${k.length}` : `Brojevi su od 0 do ${L.LETTERS.length - 1}.` + ' Posle svakog broja pritisni crticu.'; };
 $('do-dec').onclick = () => {
-  const k = scheme().parseKey($('dkey').value), all = lines.flat(), m = $('dec-msg'); m.textContent = '';
+  const k = L.parseKey($('dkey').value), all = lines.flat(), m = $('dec-msg'); m.textContent = '';
   if (!all.length) return m.textContent = 'Prvo dodaj tekst.';
-  if (!k) return m.textContent = `Upiši ključ: brojevi od 0 do ${scheme().LETTERS.length - 1}, razdvojeni crticom.`;
-  const t = scheme().lettersToText(scheme().decrypt(all.map(code), k));
-  from = SYM() ? null : groups(L.lettersToText(all.map(code))); $('result').value = t; document.activeElement.blur();
-  $('dec-out').hidden = false; $('paper-stage').parentElement.hidden = $('re-anim').hidden = !from;
-  if (!from) return $('dec-out').scrollIntoView({ block: 'center' });
+  if (!k) return m.textContent = `Upiši ključ: brojevi od 0 do ${L.LETTERS.length - 1}, razdvojeni crticom.`;
+  const t = L.lettersToText(L.decrypt(all.map(code), k));
+  from = groups(L.lettersToText(all.map(code))); $('result').value = t; document.activeElement.blur();
+  $('dec-out').hidden = false;
   animate(matchMedia('(prefers-reduced-motion: reduce)').matches);
 };
 $('res-copy').onclick = e => copy($('result').value, e.currentTarget);
