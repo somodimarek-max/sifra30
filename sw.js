@@ -1,5 +1,5 @@
 // Posle svake izmene aplikacije promeni VERZIJU.
-const VERZIJA = 'sifra30-v12';
+const VERZIJA = 'sifra30-v13';
 const FILES = ['./', 'index.html', 'style.css', 'cipher.js', 'baza.js', 'glyphs.js', 'model-zn.js', 'recognize.js', 'reveal.js', 'app.js', 'paper.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERZIJA).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('sifra30-') && n !== VERZIJA).map(n => caches.delete(n)))).then(() => self.clients.claim())));

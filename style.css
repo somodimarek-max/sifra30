@@ -53,3 +53,4 @@ button:disabled{opacity:.6}
 #dkey{font-size:24px;letter-spacing:.1em;text-align:center}
 .goal textarea{display:block}#ed-now p{margin:0;text-align:center;white-space:nowrap}
 .row-code:last-child{border:0}#ed-close{margin-top:8px}
+.tip{margin:0 0 18px;padding:2px 0 2px 14px;border-left:3px solid #b3341f;font-weight:600;line-height:1.45}.tip span{display:block;font-weight:400;opacity:.75;margin-top:4px}

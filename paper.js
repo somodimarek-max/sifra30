@@ -35,7 +35,7 @@ function read(crop) {
     const l = got.filter(x => x && x.length >= LEN / 2).map(tidy), ok = l.filter(x => Cipher.good(x.map(s => s.c))).length;
     if (!best || ok > best.ok) best = { l, ok }; if (ok && ok === l.length) break;
   }
-  return best.l;
+  return best;
 }
 // Deo papira na kome su znakovi.
 function findFrame() {
@@ -54,7 +54,9 @@ $('cam').onchange = async () => {
   const f = $('cam').files[0], m = $('start-msg'); $('cam').value = ''; if (!f) return; m.textContent = 'Čitam sliku…'; await new Promise(r => setTimeout(r, 30));
   const url = URL.createObjectURL(f), im = new Image();
   try { im.src = url; await im.decode(); img = scaled(im, 0, 0, im.naturalWidth, im.naturalHeight, 3000); } catch { return m.textContent = 'Ova slika ne može da se otvori. Probaj ponovo.'; } finally { URL.revokeObjectURL(url); }
-  const crop = cut(findFrame(), 1500); lines = read(crop).map(l => Object.assign(l, { img: crop })); reset(); $('check').hidden = false; render();
+  let crop = cut(findFrame(), 1500), r = read(crop);
+  if (!r.ok || r.ok < r.l.length) { const c = cut(findPaper(), 1500), q = read(c); if (q.ok > r.ok) crop = c, r = q; }   // okvir je možda odsekao deo papira
+  lines = r.l.map(l => Object.assign(l, { img: crop })); reset(); $('check').hidden = false; render();
   m.textContent = lines.length ? '' : 'Nisam našao znakove. Uslikaj bliže, odozgo i uz dobro svetlo.'; if (lines.length) $('check').scrollIntoView({ block: 'start' }), scrollBy(0, -110);
 };
 
