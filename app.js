@@ -36,14 +36,34 @@ $('do-enc').onclick = () => {
   $('enc-msg').textContent = !letters.length ? 'Upiši tekst na latinici.' : dropped.length ? `Ova slova šifra ne poznaje i izostavljena su: ${dropped.join(' ')}` : '';
   if (!letters.length) return;
   key = C.newKey(); hideKey();
-  const codes = C.encrypt(letters, key); let h = '';
+  const codes = sheetCodes = C.encrypt(letters, key); let h = ''; $('print-msg').textContent = '';
   for (let i = 0; i < codes.length; i += 10) h += '<div class="g">' + codes.slice(i, i + 10).map(c => svg(Math.floor(c / 6), c % 6)).join('') + '</div>';
   $('sheet').innerHTML = h; $('enc-count').textContent = `(ukupno ${codes.length})`; $('enc-out').hidden = false;
   document.activeElement.blur();
   $('enc-msg').scrollIntoView({ block: 'start' }); scrollBy(0, -120);
 };
 
-$('print').onclick = () => { hideKey(); window.print(); };
+let sheetCodes = [], printed = false;
+window.addEventListener('beforeprint', () => printed = true);
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function savePdf(share) {
+  const blob = new Blob([SymbolPdf.make(sheetCodes)], { type: 'application/pdf' }), file = new File([blob], 'simboli.pdf', { type: 'application/pdf' });
+  if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'simboli.pdf';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  $('print-msg').textContent = 'PDF je sačuvan u preuzimanjima kao simboli.pdf. Otvori ga i odštampaj.';
+}
+$('pdf').onclick = () => { $('print-msg').textContent = ''; savePdf(matchMedia('(pointer: coarse)').matches); };
+// Na iPhone-u aplikacija sa početnog ekrana često ne otvara štampu: tu se nudi meni za deljenje sa opcijom „Štampaj“.
+$('print').onclick = () => {
+  hideKey(); $('print-msg').textContent = '';
+  if (isIOS) return savePdf(true);
+  printed = false;
+  try { window.print(); } catch { /* ispod nudimo PDF */ }
+  setTimeout(() => { if (!printed) savePdf(false); }, 1500);
+};
 
 /* ---- slika i okvir ---- */
 let clipped = false, img = null, rect = null, crop = null, lines = [];
