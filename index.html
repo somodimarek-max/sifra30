@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1f2a37">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Šifra 30">
+<title>Šifra 30</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Šifra 30</h1>
+  <nav role="tablist">
+    <button role="tab" id="tab-enc" aria-controls="enc" aria-selected="true">Šifruj</button>
+    <button role="tab" id="tab-dec" aria-controls="dec" aria-selected="false">Prevedi</button>
+  </nav>
+</header>
+<main>
+  <section id="enc" role="tabpanel" aria-labelledby="tab-enc">
+    <label for="plain">Tekst na srpskom, latinicom</label>
+    <textarea id="plain" rows="5" autocomplete="off" spellcheck="false" placeholder="Npr. Vidimo se u petak u 18"></textarea>
+    <button class="primary" id="do-enc">Šifruj sa novim ključem</button>
+    <p class="msg" id="enc-msg" role="status"></p>
+    <div id="enc-out" hidden>
+      <div class="key">
+        <h2>Tvoj tajni ključ</h2>
+        <p id="key" class="keytext"></p>
+        <div class="row"><button id="key-show">Prikaži</button><button id="key-copy">Kopiraj ključ</button></div>
+        <p class="small">Ključ se nigde ne čuva. Zapiši ga pre nego što zatvoriš aplikaciju ili šifruješ nov tekst, i ne drži ga uz papir.</p>
+      </div>
+      <h2>Prepiši na papir <span id="enc-count" class="small"></span></h2>
+      <div id="sheet" class="paper"></div>
+    </div>
+  </section>
+
+  <section id="dec" role="tabpanel" aria-labelledby="tab-dec" hidden>
+    <div id="start">
+      <p>Uslikaj papir odozgo, uz dobro svetlo. Slika ostaje na tvom telefonu.</p>
+      <label class="btn primary">Uslikaj papir<input type="file" id="cam" accept="image/*" capture="environment"></label>
+      <label class="btn">Izaberi iz galerije<input type="file" id="gal" accept="image/*"></label>
+      <button id="manual">Unesi simbole ručno</button>
+      <p class="msg" id="start-msg" role="status"></p>
+    </div>
+    <div id="crop" hidden>
+      <h2>Uokviri samo simbole</h2>
+      <p class="small">Povuci uglove tako da u okvir ne uđu ivice papira i pozadina.</p>
+      <canvas id="crop-cv"></canvas>
+      <button class="primary" id="read">Pročitaj simbole</button>
+      <button id="crop-back">Druga slika</button>
+      <p class="msg" id="crop-msg" role="status"></p>
+    </div>
+    <div id="check" hidden>
+      <h2>Proveri simbole <span id="dec-count" class="small"></span></h2>
+      <p class="small" id="check-help"></p>
+      <div id="lines"></div>
+      <button id="add">Dodaj simbol na kraj</button>
+      <div class="key">
+        <label for="dkey">Ključ za ovaj tekst</label>
+        <div class="row"><input id="dkey" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="4 – 17 – 0 – 23"><button id="dash" aria-label="Sledeći broj">–</button></div>
+        <p class="small" id="dkey-info">Posle svakog broja pritisni crticu.</p>
+      </div>
+      <button class="primary" id="do-dec">Prevedi na srpski</button>
+      <p class="msg" id="dec-msg" role="status"></p>
+      <div id="dec-out" hidden>
+        <label for="result">Prevod (razmake možeš da dodaš ovde)</label>
+        <textarea id="result" rows="6" spellcheck="false" autocomplete="off"></textarea>
+        <button id="res-copy">Kopiraj prevod</button>
+      </div>
+      <button id="restart">Počni ispočetka</button>
+    </div>
+  </section>
+</main>
+<dialog id="ed" aria-label="Ispravi simbol">
+  <canvas id="ed-cv" width="280" height="110"></canvas>
+  <div id="ed-now"></div>
+  <div class="pad" id="ed-base" role="group" aria-label="Oblik"></div>
+  <div class="pad six" id="ed-mark" role="group" aria-label="Oznaka"></div>
+  <button class="primary" id="ed-ok">Gotovo</button>
+  <div class="row"><button id="ed-before">+ Ispred</button><button id="ed-after">+ Iza</button><button id="ed-del" class="danger">Obriši</button></div>
+</dialog>
+<script src="cipher.js"></script><script src="model.js"></script><script src="recognize.js"></script><script src="app.js"></script>
+</body>
+</html>
