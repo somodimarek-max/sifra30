@@ -22,9 +22,7 @@ $('tab-enc').onclick = () => tab('enc'); $('tab-dec').onclick = () => tab('paper
 
 /* ---- ciljevi ---- */
 const Y = Cipher, ADDRESS = 'somodimarek-max.github.io/sifra30';
-const letterSvg = l => `<svg viewBox="-4 -9 24 34" aria-hidden="true">${Glyphs.G[l].map(s => `<path d="M${s.map(p => p.map(n => +n.toFixed(2)).join(' ')).join('L')}"/>`).join('')}</svg>`;
-const groups = s => s.replace(/.{5}(?=.)/g, '$& ');
-const lettersOf = codes => Y.lettersToText(codes);
+const signSvg = c => `<svg viewBox="-4 -2 24 25" aria-hidden="true">${c < 0 ? '' : Glyphs.S[c].g.map(s => `<path d="M${s.map(p => p.map(n => +n.toFixed(2)).join(' ')).join('L')}"/>`).join('')}</svg>`;
 let key = null, shown = false, made = [], texts = [], safe = true, printed = false;
 function goalBox(text = '') {
   const d = document.createElement('div'); d.className = 'goal'; d.innerHTML = '<div class="top"><label></label><button type="button" class="link">Obriši</button></div><textarea rows="2" lang="sr-Cyrl" autocomplete="off" spellcheck="false"></textarea><p class="small" role="status"></p>';
@@ -35,7 +33,7 @@ function goalBox(text = '') {
   $('goals').append(d); number(); count(d); return t;
 }
 function number() { [...$('goals').children].forEach((d, i) => { const id = 'g' + i; d.querySelector('label').textContent = `Cilj ${i + 1}`; d.querySelector('label').htmlFor = d.querySelector('textarea').id = id; d.querySelector('textarea').placeholder = i ? '' : 'Нпр. Да научим да возим до лета'; d.querySelector('button').setAttribute('aria-label', `Obriši cilj ${i + 1}`); }); }
-function count(d) { const s = Capsule.size(d.querySelector('textarea').value); d.querySelector('p').textContent = !s.length ? '' : s.length === 1 ? `Na papiru: ${s[0]} slova` : `Na papiru: ${s.length} reda (${s.join(' + ')} slova)`; }
+function count(d) { const s = Capsule.size(d.querySelector('textarea').value); d.querySelector('p').textContent = !s.length ? '' : s.length === 1 ? `Na papiru: ${s[0]} znakova` : `Na papiru: ${s.length} reda (${s.join(' + ')} znakova)`; }
 const written = () => [...$('goals').querySelectorAll('textarea')].map(t => t.value.trim()).filter(Boolean);
 // Nacrt živi samo dok je kartica otvorena, da slučajno osvežavanje ne obriše ciljeve. Ključ se ne čuva nigde.
 function draft() { try { sessionStorage.setItem('nacrt', JSON.stringify([$('who').value, $('year').value, written()])); } catch { /* bez nacrta */ } }
@@ -58,7 +56,7 @@ $('do-enc').onclick = async () => {
   try { const k = Y.newKey(), r = await Capsule.seal(g, k); const t = await Capsule.open(r.map(x => x.codes), k); if (t.rows.length !== r.length || !t.whole) throw Error('provera'); key = k; made = r; texts = g; safe = false; }
   catch { m.textContent = 'Zaključavanje nije uspelo. Osveži aplikaciju i probaj ponovo.'; return; } finally { $('do-enc').disabled = false; }
   hideKey(); const s = $('sheet'); s.innerHTML = '<p class="head"></p>'; s.firstChild.textContent = title();
-  for (const r of made) { const d = document.createElement('div'); d.className = 'row-code'; d.innerHTML = `<span>${r.n}.</span><div class="g">${r.codes.map(c => letterSvg(Y.LETTERS[c])).join('')}</div>`; s.append(d); }
+  for (const r of made) { const d = document.createElement('div'); d.className = 'row-code'; d.innerHTML = `<span>${r.n}.</span><div class="g">${r.codes.map(c => signSvg(c)).join('')}</div>`; s.append(d); }
   const a = document.createElement('p'); a.className = 'foot'; a.textContent = ADDRESS; s.append(a);
   $('print-msg').textContent = ''; $('enc-form').hidden = true; $('enc-out').hidden = false; scrollTo(0, 0);
 };
@@ -67,7 +65,6 @@ $('next-person').onclick = e => {
   const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Ključ je sačuvan? Dodirni još jednom'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Nov list za drugu osobu'; }, 5000); return; }
   key = null; made = []; texts = []; safe = true; probe = null; $('goals').innerHTML = ''; $('who').value = ''; $('sheet').innerHTML = ''; goalBox(); draft(); $('enc-msg').textContent = ''; $('enc-form').hidden = false; $('enc-out').hidden = true; scrollTo(0, 0);
 };
-$('code-copy').onclick = e => copy(made.map(r => groups(lettersOf(r.codes))).join('\n'), e.currentTarget);
 
 /* ---- čuvanje i štampa ---- */
 window.addEventListener('beforeprint', () => printed = true);
@@ -83,7 +80,7 @@ async function save(blob, name, share) {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   $('print-msg').textContent = `Sačuvano u preuzimanjima kao ${name}.`;
 }
-const listPdf = () => new Blob([ListPdf.make(made.map(r => ({ n: r.n, letters: [...lettersOf(r.codes)] })), title(), ADDRESS)], { type: 'application/pdf' });
+const listPdf = () => new Blob([ListPdf.make(made.map(r => ({ n: r.n, codes: r.codes })), title(), ADDRESS)], { type: 'application/pdf' });
 const cardText = () => ['КЉУЧ ЗА ВРЕМЕНСКУ КАПСУЛУ', title(), key.slice(0, 6).join(' – ') + ' –', key.slice(6).join(' – '), 'Чувај на два места код куће. НЕ стављај у капсулу.', 'Без овог кључа циљеви не могу да се прочитају.', 'Отвара се на: ' + ADDRESS];
 function cardPng() {
   const c = document.createElement('canvas'), g = c.getContext('2d'), t = cardText(); c.width = 1200; c.height = 760; g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 760); g.strokeStyle = '#b3341f'; g.lineWidth = 8; g.setLineDash([26, 16]); g.strokeRect(24, 24, 1152, 712);

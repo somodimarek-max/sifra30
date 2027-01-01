@@ -3,14 +3,14 @@
 const L = Cipher, R = Recognizer;
 const SURE = .9;
 let net = null;
-const getNet = () => net = net || R.loadNet(SIFRA_MODEL_CYR);
+const getNet = () => net = net || R.loadNet(SIFRA_MODEL);
 
-const draw = s => s.c < 0 ? '<svg viewBox="-4 -9 24 34"></svg>' : letterSvg(L.LETTERS[s.c]);
-const code = s => s.c, bad = s => s.c < 0, say = s => s.c < 0 ? 'nepoznato slovo' : L.LETTERS[s.c];
+const draw = s => signSvg(s.c);
+const code = s => s.c, bad = s => s.c < 0, name = c => Glyphs.S[c].name, say = s => s.c < 0 ? 'nepoznat znak' : name(s.c);
 
 /* ---- slika i okvir ---- */
 let more = false, lost = [], turn = 0, clipped = false, img = null, rect = null, crop = null, lines = [];
-const show = s => { for (const k of ['start', 'typed', 'crop', 'check']) $(k).hidden = k !== s; scrollTo(0, 0); };
+const show = s => { for (const k of ['start', 'crop', 'check']) $(k).hidden = k !== s; scrollTo(0, 0); };
 function scaled(src, x, y, w, h, max) {
   const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
@@ -33,7 +33,7 @@ function findPaper() {
 }
 const cut = (r, max) => scaled(img, r[0] * img.width, r[1] * img.height, (r[2] - r[0]) * img.width, (r[3] - r[1]) * img.height, max);
 const scan = c => R.recognize(R.toGray(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height), c.width, c.height, getNet());
-// Početni okvir oko slova nađenih na papiru; korisnik ga uvek može pomeriti.
+// Početni okvir oko znakova nađenih na papiru; korisnik ga uvek može pomeriti.
 function findFrame() {
   const p = findPaper(), c = cut(p, 1500), r = scan(c), H = r.H, L = [];
   for (const s of r.symbols) if (s.conf > .6) (L[s.line] = L[s.line] || []).push(s.box);
@@ -88,16 +88,7 @@ $('read').onclick = () => {
   }, 30);
 };
 $('crop-back').onclick = () => { img = null; show('start'); };
-$('manual').onclick = () => {
-  $('typed-msg').textContent = '';
-  show('typed');
-};
-$('typed-back').onclick = () => show('start');
-$('typed-ok').onclick = () => {
-  const t = $('code').value.normalize('NFKC').toUpperCase().replace(/[ \t.,;:\-–—\d]+/g, '').split('\n').filter(Boolean), wrong = [...new Set([...t.join('')].filter(c => !L.LETTERS.includes(c)))];
-  if (!t.length || wrong.length) return $('typed-msg').textContent = /[A-ZČĆŠŽĐ]/.test(t.join('')) ? 'Ovde ima latiničnih slova. Uključi ćiriličnu tastaturu.' : t.length ? `Ovih znakova nema u šifri: ${wrong.join(' ')}. Ispravi ih.` : 'Upiši slova sa lista.';
-  const got = t.map(r => [...r].map(c => ({ c: L.LETTERS.indexOf(c), conf: 1 }))); lines = more ? [...lines, ...got] : got; more = false; openCheck();
-};
+$('manual').onclick = () => { lines = more ? [...lines, []] : [[]]; more = false; openCheck(); next(); };
 
 /* ---- provera i ispravljanje ---- */
 function openCheck() { resetResult(); $('dec-msg').textContent = ''; render(); show('check'); }
@@ -123,23 +114,27 @@ function render() {
 let ed = null;   // {s, i, j, isNew}
 function edit(s, i, j) {
   ed = { s: s ? { ...s } : { c: -1, conf: 1 }, i, j, isNew: !s };
-  const cv = $('ed-cv'), b = s && s.box; im = lines[i].img; cv.hidden = !(im && b);
+  const cv = $('ed-cv'), b = s && s.box, im = lines[i].img; cv.hidden = !(im && b);
   if (!cv.hidden) { const h = (b.y1 - b.y0) * 1.7, w = h * cv.width / cv.height, g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, (b.x0 + b.x1 - w) / 2, (b.y0 + b.y1 - h) / 2, w, h, 0, 0, cv.width, cv.height); g.strokeStyle = '#b3341f'; g.lineWidth = 2; const k = cv.height / h; g.strokeRect(cv.width / 2 - (b.x1 - b.x0) * k / 2 - 5, cv.height / 2 - (b.y1 - b.y0) * k / 2 - 5, (b.x1 - b.x0) * k + 10, (b.y1 - b.y0) * k + 10); }
   $('ed-del').hidden = $('ed-before').hidden = $('ed-after').hidden = ed.isNew;
-  $('ed-ok').textContent = ed.isNew ? 'Dodaj' : 'Gotovo'; paintEd(); if (!$('ed').open) $('ed').showModal();
+  $('ed-ok').hidden = typing(); $('ed-typing').hidden = !typing(); $('ed-ok').textContent = ed.isNew ? 'Dodaj' : 'Gotovo'; paintEd(); if (!$('ed').open) $('ed').showModal();
 }
 function paintEd() {
   $('ed-now').innerHTML = draw(ed.s);
   [...$('ed-let').children].forEach((b, k) => b.setAttribute('aria-pressed', k === ed.s.c)); $('ed-ok').disabled = bad(ed.s); $('ed-ok').style.opacity = bad(ed.s) ? .4 : 1;
 }
-L.LETTERS.forEach((l, k) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { ed.s.c = k; paintEd(); }; $('ed-let').append(b); });
+Glyphs.S.forEach((z, k) => { const b = document.createElement('button'); b.innerHTML = signSvg(k); b.title = z.name; b.setAttribute('aria-label', z.name); b.onclick = () => { ed.s.c = k; paintEd(); if (typing()) { put(); next(); } }; $('ed-let').append(b); });
+// Ručni unos: svaki dodir upisuje znak i čeka sledeći.
+const typing = () => ed.isNew && ed.atEnd !== false && !lines.some(l => l.img);
 function put() { ed.s.conf = 1; lines[ed.i].splice(ed.j, ed.isNew ? 0 : 1, ed.s); resetResult(); render(); }
-$('ed-ok').onclick = () => { const more = ed.isNew && ed.atEnd !== false && !lines.some(l => l.img); put(); if (more) next(); else $('ed').close(); };
+$('ed-ok').onclick = () => { put(); $('ed').close(); };
 function next() { let i = lines.length - 1; if (i < 0 || lines[i].length >= 10 && !lines[i].img) { lines.push([]); i++; } edit(null, i, lines[i].length); }
 $('ed-del').onclick = () => { lines[ed.i].splice(ed.j, 1); resetResult(); render(); $('ed').close(); };
 $('ed-before').onclick = () => { edit(null, ed.i, ed.j); ed.atEnd = false; };
 $('ed-after').onclick = () => { edit(null, ed.i, ed.j + 1); ed.atEnd = false; };
 $('ed').onclick = e => { if (e.target === $('ed')) $('ed').close(); };
+$('ed-nl').onclick = () => { if (lines[lines.length - 1].length) lines.push([]); next(); };
+$('ed-end').onclick = () => $('ed').close();
 $('add').onclick = next;
 
 /* ---- dešifrovanje ---- */
@@ -152,45 +147,45 @@ async function play(quick) {
     if (!g.text) { d.className = 'hole'; d.textContent = g.tail ? 'Kraj lista nije nađen. Ako list ima još redova, dodaj još jednu sliku.' : `Red ${g.missing.join(', ')} nedostaje ili ne može da se pročita.`; continue; }
     const c = document.createElement('canvas'), t = g.text + (g.missing.length && !g.text.includes('[…]') ? ' […]' : ''); c.setAttribute('role', 'img'); d.append(c);
     if (!quickly) { d.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-    await Reveal.play(c, groups(L.lettersToText(g.rows.flatMap(r => r.codes))), t, quickly, Math.round(d.clientWidth * .55)); if (me !== turn) return;
+    await Reveal.play(c, g.rows.flatMap(r => r.codes), t, quickly, Math.round(d.clientWidth * .55)); if (me !== turn) return;
   }
   $('skip').hidden = true; $('after').hidden = false;
 }
 $('skip').onclick = () => play(true); $('re-anim').onclick = () => { $('dec-out').scrollIntoView({ block: 'start' }); play(false); };
 $('dash').onpointerdown = e => e.preventDefault();
 $('dash').onclick = () => { const k = $('dkey'); if (/\d\s*$/.test(k.value)) k.value = k.value.trim() + ' – '; k.focus(); k.setSelectionRange(k.value.length, k.value.length); };
-$('dkey').oninput = () => { const k = L.parseKey($('dkey').value); $('dkey-info').textContent = k ? `Uneto brojeva: ${k.length}` : `Brojevi su od 0 do ${L.LETTERS.length - 1}.` + ' Posle svakog broja pritisni crticu.'; };
+$('dkey').oninput = () => { const k = L.parseKey($('dkey').value); $('dkey-info').textContent = k ? `Uneto brojeva: ${k.length}` : `Brojevi su od 0 do ${L.N - 1}.` + ' Posle svakog broja pritisni crticu.'; };
 $('do-dec').onclick = async () => {
   const k = L.parseKey($('dkey').value), m = $('dec-msg'), b = $('do-dec'); m.textContent = ''; resetResult();
   if (!lines.flat().length) return m.textContent = 'Prvo uslikaj list.';
   if (!k) return m.textContent = `Upiši ključ: brojevi od 0 do ${L.N - 1}, razdvojeni crticom.`;
   document.activeElement.blur(); b.disabled = true; b.textContent = 'Otključavam…'; await new Promise(r => setTimeout(r, 30));
   const r = await Capsule.open(lines.map(l => l.map(code)), k).catch(() => null); b.disabled = false; b.textContent = 'Otključaj ciljeve';
-  if (!r || !r.rows.length) return m.textContent = `Ključ i list se ne slažu. Proveri brojeve u ključu${k.length === L.KEY_LEN ? '' : ` (treba ih ${L.KEY_LEN}, upisao si ${k.length})`} i da li su slova dobro pročitana.`;
+  if (!r || !r.rows.length) return m.textContent = `Ključ i list se ne slažu. Proveri brojeve u ključu${k.length === L.KEY_LEN ? '' : ` (treba ih ${L.KEY_LEN}, upisao si ${k.length})`} i da li su znakovi dobro pročitani.`;
   const fixed = r.rows.filter(x => x.fixed).map(x => x.n);
   if (probe) return report(r);
-  lost = r.whole ? [] : r.lost; render(); if (fixed.length) m.textContent = `Ispravljeno po jedno ili dva slova u redu ${fixed.join(', ')}.`;
+  lost = r.whole ? [] : r.lost; render(); if (fixed.length) m.textContent = `Ispravljeno po jedan ili dva znaka u redu ${fixed.join(', ')}.`;
   found = Capsule.goals(r.rows, r.whole); $('dec-out').hidden = false; play(matchMedia('(prefers-reduced-motion: reduce)').matches);
 };
 // Proba pre zakopavanja: šta tačno na papiru ne odgovara napravljenom listu.
 function diff(x) {
-  const k = x.at + 1, t = L.LETTERS[x.codes[x.at]];
-  return x.how === 'missing' ? `nedostaje ${k}. slovo (${t})` : x.how === 'extra' ? `${k}. slovo${x.was < 0 ? '' : ` (${L.LETTERS[x.was]})`} je suvišno` : x.how === 'wrong' ? `${k}. slovo treba da bude ${t}, a pročitano je ${L.LETTERS[x.was]}` : `${k}. slovo (${t}) nije čitko`;
+  const k = x.at + 1, t = name(x.codes[x.at]);
+  return x.how === 'missing' ? `nedostaje ${k}. znak (${t})` : x.how === 'extra' ? `${k}. znak${x.was < 0 ? '' : ` (${name(x.was)})`} je suvišan` : x.how === 'wrong' ? `${k}. znak treba da bude ${t}, a pročitano je ${name(x.was)}` : `${k}. znak (${t}) nije čitak`;
 }
 function report(r) {
   const box = $('probe-out'), line = (c, t) => { const p = document.createElement('p'); p.className = c; p.textContent = t; box.append(p); }; let good = 0, soft = 0;
   for (const q of probe) {
     const x = r.rows.find(y => y.n === q.n && y.codes.join() === q.codes.join());
-    if (!x) line('bad', `Red ${q.n}: ne čita se. Uporedi ga sa listom u aplikaciji i prepiši ponovo.`);
+    if (!x) line('bad', `Red ${q.n}: ne čita se. Uporedi ga sa listom u aplikaciji i nacrtaj ponovo.`);
     else if (x.fixed) { soft++; line('warn', `Red ${q.n}: čita se, ali popravi: ${diff(x)}.`); }
     else good++;
   }
-  line(good === probe.length ? 'ok' : 'sum', good === probe.length ? `Proba uspela: svih ${good} redova se čita bez greške, i ključ je tačan. List je spreman za kapsulu.` : `Bez greške: ${good} od ${probe.length}.${good + soft === probe.length ? ' Svi ciljevi mogu da se otključaju, ali ispravi navedena slova pa ponovi probu.' : ' Ne zakopavaj još: ispravi redove i ponovi probu.'}`);
+  line(good === probe.length ? 'ok' : 'sum', good === probe.length ? `Proba uspela: svih ${good} redova se čita bez greške, i ključ je tačan. List je spreman za kapsulu.` : `Bez greške: ${good} od ${probe.length}.${good + soft === probe.length ? ' Svi ciljevi mogu da se otključaju, ali ispravi navedene znakove pa ponovi probu.' : ' Ne zakopavaj još: ispravi redove i ponovi probu.'}`);
   box.prepend(box.lastChild); box.scrollIntoView({ block: 'center' });
 }
 $('res-copy').onclick = e => copy(found.filter(g => g.text).map((g, i) => `${i + 1}. ${g.text}`).join('\n'), e.currentTarget);
 $('more-photo').onclick = () => { more = true; show('start'); };
-function restart() { img = crop = null; lines = []; found = []; more = clipped = false; $('dkey').value = $('code').value = $('dec-msg').textContent = ''; resetResult(); $('probe-note').hidden = $('probe-end').hidden = !probe; show('start'); }
+function restart() { img = crop = null; lines = []; found = []; more = clipped = false; $('dkey').value = $('dec-msg').textContent = ''; resetResult(); $('probe-note').hidden = $('probe-end').hidden = !probe; show('start'); }
 $('probe-end').onclick = () => { tab('enc'); probe = null; restart(); };
 $('tab-dec').onclick = () => { if (probe) { probe = null; restart(); } tab('paper'); };
 $('restart').onclick = restart;

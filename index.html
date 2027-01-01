@@ -43,11 +43,10 @@
         <p class="small">Čuvaj ključ na dva mesta kod kuće, nikako u kapsuli. Aplikacija ga ne pamti, a bez njega niko ne može da pročita ciljeve.</p>
       </div>
       <h2>2. Napravi list za kapsulu</h2>
-      <p class="small">Odštampaj ga, ili prepiši velikim štampanim slovima, po 10 u redu. Posle svakog broja počni nov red; brojeve ne moraš da pišeš.</p>
+      <p class="small">Odštampaj ga, ili precrtaj znakove rukom, krupno i razdvojeno, po 10 u redu. Posle svakog broja počni nov red; brojeve ne moraš da pišeš.</p>
       <div id="sheet" class="paper"></div>
       <button id="print">Odštampaj list</button>
       <button id="pdf">Sačuvaj PDF lista</button>
-      <button id="code-copy">Kopiraj slova</button>
       <p class="small" id="print-msg" role="status"></p>
       <h2>3. Isprobaj pre zakopavanja</h2>
       <p class="small">Uslikaj gotov list i upiši ključ sa kartice. Aplikacija će reći da li se svaki red čita.</p>
@@ -72,19 +71,11 @@
       <p>Uslikaj list odozgo, uz dobro svetlo. Slika ostaje na tvom telefonu.</p>
       <label class="btn primary">Uslikaj list<input type="file" id="cam" accept="image/*" capture="environment"></label>
       <label class="btn">Izaberi iz galerije<input type="file" id="gal" accept="image/*"></label>
-      <button id="manual">Upiši slova sa lista</button>
+      <button id="manual">Unesi znakove ručno</button>
       <p class="msg" id="start-msg" role="status"></p>
     </div>
-    <div id="typed" hidden>
-      <label for="code">Slova sa lista</label>
-      <p class="small">Svaki red sa lista upiši u novi red.</p>
-      <textarea id="code" rows="6" autocomplete="off" autocorrect="off" autocapitalize="characters" lang="sr-Cyrl" spellcheck="false" placeholder="Npr. ПБТГЂ КЛЕОЖ"></textarea>
-      <button class="primary" id="typed-ok">Nastavi</button>
-      <button id="typed-back">Nazad</button>
-      <p class="msg" id="typed-msg" role="status"></p>
-    </div>
     <div id="crop" hidden>
-      <h2>Uokviri samo slova</h2>
+      <h2>Uokviri znakove</h2>
       <p class="small">Povuci uglove tako da u okvir ne uđu ivice papira i pozadina.</p>
       <canvas id="crop-cv"></canvas>
       <button class="primary" id="read">Pročitaj</button>
@@ -97,7 +88,7 @@
       <div id="lines"></div>
       <button id="more-photo">Dodaj još jednu sliku lista</button>
       <p class="small">Ako list ima više strana, slikaj ih redom.</p>
-      <button id="add">Dodaj slovo na kraj</button>
+      <button id="add">Dodaj znak na kraj</button>
       <div class="key">
         <label for="dkey">Ključ za ovaj list</label>
         <div class="row"><input id="dkey" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="4 – 17 – 0 – 23"><button id="dash" aria-label="Sledeći broj">–</button></div>
@@ -120,11 +111,12 @@
 <dialog id="ed" aria-label="Ispravi znak">
   <canvas id="ed-cv" width="280" height="110"></canvas>
   <div id="ed-now"></div>
-  <div class="pad seven" id="ed-let" role="group" aria-label="Slovo"></div>
+  <div class="pad" id="ed-let" role="group" aria-label="Znak"></div>
   <button class="primary" id="ed-ok">Gotovo</button>
+  <div class="row" id="ed-typing"><button id="ed-nl">Novi red</button><button id="ed-end">Kraj unosa</button></div>
   <div class="row"><button id="ed-before">+ Ispred</button><button id="ed-after">+ Iza</button><button id="ed-del" class="danger">Obriši</button></div>
 </dialog>
-<script src="cipher.js"></script><script src="words.js"></script><script src="pack.js"></script><script src="capsule.js"></script><script src="glyphs.js"></script><script src="model-cyr.js"></script><script src="recognize.js"></script>
+<script src="cipher.js"></script><script src="words.js"></script><script src="pack.js"></script><script src="capsule.js"></script><script src="glyphs.js"></script><script src="model-zn.js"></script><script src="recognize.js"></script>
 <script src="pdf.js"></script><script src="reveal.js"></script><script src="app.js"></script><script src="paper.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Animacija: šifrovana slova se raspadnu u tačkice, zavrtlože i sklope u tekst. */
+/* Animacija: tajni znakovi se raspadnu u tačkice, zavrtlože i sklope u tekst. */
 (function (root) {
   'use strict';
   const INK = [31, 42, 55], RED = [196, 62, 36], FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -24,7 +24,19 @@
       if (fs <= 20 || ((long || !broke) && th <= low - 2 * pad)) { const H = Math.max(low, th + 2 * pad); return { fs, lh, lines: out, H, top: (H - th) / 2 }; }
     }
   }
-  function writeText(g, L, W) { g.font = `600 ${L.fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; L.lines.forEach((l, i) => g.fillText(l, W / 2, L.top + (i + .5) * L.lh)); }
+  // Tajni znakovi, po 10 u redu (dugačak cilj po 15); L.signs umesto L.lines
+  function signs(codes, W, low) {
+    const per = codes.length > 50 ? 15 : Math.min(10, Math.max(5, codes.length)), cw = (W - 20) / per, k = Math.min(cw / 27, 2), lh = 29 * k, n = Math.ceil(codes.length / per), H = Math.max(low, n * lh + 20);
+    return { signs: codes, per, cw, k, lh, H, top: (H - n * lh) / 2 };
+  }
+  function writeSigns(g, L, W) {
+    g.lineWidth = 2.4 * L.k; g.lineCap = g.lineJoin = 'round'; g.beginPath();
+    L.signs.forEach((c, i) => { const r = Math.floor(i / L.per), inRow = Math.min(L.per, L.signs.length - r * L.per), x = (W - inRow * L.cw) / 2 + (i % L.per + .5) * L.cw - 8 * L.k, y = L.top + (r + .5) * L.lh - 10 * L.k; for (const s of root.Glyphs.S[c].g) s.forEach(([a, b], j) => j ? g.lineTo(x + a * L.k, y + b * L.k) : g.moveTo(x + a * L.k, y + b * L.k)); });
+    g.stroke();
+  }
+  function writeText(g, L, W) {
+    if (L.signs) return writeSigns(g, L, W);
+    g.font = `600 ${L.fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; L.lines.forEach((l, i) => g.fillText(l, W / 2, L.top + (i + .5) * L.lh)); }
 
   function targets(L, W, limit) {
     const k = 2, c = document.createElement('canvas'); c.width = W * k; c.height = L.H * k; const g = c.getContext('2d', { willReadFrequently: true }); g.scale(k, k); writeText(g, L, W);
@@ -33,7 +45,7 @@
   }
 
   function play(cv, q, text, quick, low) {
-    const me = ++run, W = Math.round(cv.parentElement.clientWidth), dpr = Math.min(2, root.devicePixelRatio || 1), B0 = low || W, L = layout(text, W, B0), A = layout(q, W, B0), H = Math.max(L.H, A.H);
+    const me = ++run, W = Math.round(cv.parentElement.clientWidth), dpr = Math.min(2, root.devicePixelRatio || 1), B0 = low || W, L = layout(text, W, B0), A = signs(q, W, B0), H = Math.max(L.H, A.H);
     for (const l of [L, A]) if (l.H < H) { l.top += (H - l.H) / 2; l.H = H; }
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; cv.setAttribute('aria-label', text);
     const g = cv.getContext('2d'); g.scale(dpr, dpr);

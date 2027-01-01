@@ -1,8 +1,7 @@
 /* Šifra 30: pravila šifrovanja (radi i u pregledaču i u Node-u) */
 (function (root) {
   'use strict';
-  // Azbuka: svako slovo je jedan znak, pa je šifra uvek jednoznačna.
-  const LETTERS = [...'АБВГДЂЕЖЗИЈКЛЉМНЊОПРСТЋУФХЦЧЏШ'];
+  const N = 30;          // broj tajnih znakova (crteži su u glyphs.js)
   const KEY_LEN = 12;
 
   // Nasumičan broj 0..n-1 bez pristrasnosti (odbacuje ostatak opsega bajta).
@@ -24,9 +23,7 @@
     }
     return o;
   }
-  const N = LETTERS.length;
   const newKey = () => Array.from({ length: KEY_LEN }, () => randInt(N));
-  const lettersToText = a => a.map(i => i < 0 ? '?' : LETTERS[i]).join('');
 
   // "4-1-7", "4 1 7", "4, 1, 7" -> [4,1,7]; null ako nije ispravan.
   function parseKey(s) {
@@ -34,7 +31,7 @@
     return p.length && p.every(n => n < N) ? p : null;
   }
 
-  const api = { LETTERS, N, KEY_LEN, newKey, toCyr, lettersToText, parseKey };
+  const api = { N, KEY_LEN, newKey, toCyr, parseKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Cipher = api;
 })(typeof self !== 'undefined' ? self : globalThis);
