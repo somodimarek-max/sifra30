@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1f2a37">
 <meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Šifra 30">
 <title>Šifra 30</title>
@@ -17,34 +18,63 @@
 <header>
   <h1>Šifra 30</h1>
   <nav role="tablist">
-    <button role="tab" id="tab-enc" aria-controls="enc" aria-selected="true">Šifruj</button>
-    <button role="tab" id="tab-dec" aria-controls="dec" aria-selected="false">Prevedi</button>
+    <button role="tab" id="tab-enc" aria-controls="enc" aria-selected="true">Napravi QR</button>
+    <button role="tab" id="tab-dec" aria-controls="dec" aria-selected="false">Otključaj</button>
   </nav>
 </header>
 <main>
   <section id="enc" role="tabpanel" aria-labelledby="tab-enc">
-    <label for="plain">Tekst na srpskom, latinicom</label>
-    <textarea id="plain" rows="5" autocomplete="off" spellcheck="false" placeholder="Npr. Vidimo se u petak u 18"></textarea>
-    <button class="primary" id="do-enc">Šifruj sa novim ključem</button>
+    <label for="plain">Tajni tekst</label>
+    <textarea id="plain" rows="5" autocomplete="off" spellcheck="false" placeholder="Npr. Vidimo se u petak u 18 h"></textarea>
+    <p class="small" id="enc-len"></p>
+    <button class="primary" id="do-enc">Zaključaj u QR kod</button>
     <p class="msg" id="enc-msg" role="status"></p>
     <div id="enc-out" hidden>
+      <canvas id="qr" class="qr" role="img" aria-label="QR kod sa zaključanim tekstom"></canvas>
       <div class="key">
         <h2>Tvoj tajni ključ</h2>
         <p id="key" class="keytext"></p>
         <div class="row"><button id="key-show">Prikaži</button><button id="key-copy">Kopiraj ključ</button></div>
-        <p class="small">Ključ se nigde ne čuva. Zapiši ga pre nego što zatvoriš aplikaciju ili šifruješ nov tekst, i ne drži ga uz papir.</p>
+        <p class="small">Bez ovog ključa niko ne može da pročita tekst, ni ti. Nigde se ne čuva: zapiši ga pre nego što zatvoriš aplikaciju i ne drži ga uz QR kod.</p>
       </div>
-      <h2>Prepiši na papir <span id="enc-count" class="small"></span></h2>
-      <div id="sheet" class="paper"></div>
-      <button id="code-copy">Kopiraj šifrovani tekst</button>
-      <button id="print">Odštampaj slova</button>
+      <button id="png">Sačuvaj ili pošalji sliku</button>
+      <button id="print">Odštampaj QR kod</button>
       <button id="pdf">Sačuvaj PDF za štampu</button>
       <p class="small" id="print-msg" role="status"></p>
-      <p class="small">Štampaju se samo šifrovana slova. Na papir prepisuj velikim štampanim slovima, razdvojeno, i jasno crtaj kvačice. Ključ se ne štampa, zapiši ga odvojeno. Ako se prozor za štampu ne otvori, sačuvaj PDF i odštampaj njega.</p>
     </div>
   </section>
 
   <section id="dec" role="tabpanel" aria-labelledby="tab-dec" hidden>
+    <div id="u-scan">
+      <p>Skeniraj tajni QR kod, pa upiši ključ.</p>
+      <div id="cam-box" hidden><video id="video" playsinline muted></video><button id="cam-off">Zaustavi kameru</button></div>
+      <button class="primary" id="cam-on">Skeniraj kamerom</button>
+      <label class="btn">Izaberi sliku QR koda<input type="file" id="qr-file" accept="image/*"></label>
+      <p class="msg" id="scan-msg" role="status"></p>
+      <button class="link" id="to-old">Imam raniji papir sa slovima ili simbolima</button>
+    </div>
+    <div id="u-locked" hidden>
+      <canvas id="lock-qr" class="qr" role="img" aria-label="Zaključan QR kod"></canvas>
+      <form id="u-form" class="key">
+        <label for="ukey">Ključ za ovaj QR kod</label>
+        <div class="row"><input id="ukey" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="4 – 17 – 0 – 23"><button type="button" id="udash" class="dash" aria-label="Sledeći broj">–</button></div>
+        <p class="small" id="ukey-info"></p>
+        <button class="primary" id="do-unlock">Otključaj</button>
+        <p class="msg" id="u-msg" role="status"></p>
+      </form>
+      <button id="u-back">Drugi QR kod</button>
+    </div>
+    <div id="u-open" hidden>
+      <div id="stage-box"><canvas id="stage" role="img"></canvas></div>
+      <p id="secret" class="sr" role="status"></p>
+      <button id="again">Ponovi animaciju</button>
+      <button id="secret-copy">Kopiraj tekst</button>
+      <button id="new-scan">Zaključaj i skeniraj drugi</button>
+    </div>
+  </section>
+
+  <section id="old" aria-label="Raniji papiri" hidden>
+    <button class="link" id="old-back">← Nazad na QR kod</button>
     <div id="start">
       <p>Uslikaj papir odozgo, uz dobro svetlo. Slika ostaje na tvom telefonu.</p>
       <label class="btn primary">Uslikaj papir<input type="file" id="cam" accept="image/*" capture="environment"></label>
@@ -101,6 +131,7 @@
   <button class="primary" id="ed-ok">Gotovo</button>
   <div class="row"><button id="ed-before">+ Ispred</button><button id="ed-after">+ Iza</button><button id="ed-del" class="danger">Obriši</button></div>
 </dialog>
-<script src="cipher.js"></script><script src="glyphs.js"></script><script src="model.js"></script><script src="model-lat.js"></script><script src="recognize.js"></script><script src="pdf.js"></script><script src="app.js"></script>
+<script src="cipher.js"></script><script src="glyphs.js"></script><script src="model.js"></script><script src="model-lat.js"></script><script src="recognize.js"></script>
+<script src="qr.js"></script><script src="pdf.js"></script><script src="reveal.js"></script><script src="app.js"></script><script src="legacy.js"></script>
 </body>
 </html>
