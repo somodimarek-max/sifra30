@@ -100,7 +100,7 @@ $('typed-ok').onclick = () => {
 
 /* ---- provera i ispravljanje ---- */
 function openCheck() { resetResult(); $('dec-msg').textContent = ''; render(); show('check'); }
-function resetResult() { Reveal.stop(); $('dec-out').hidden = true; $('result').value = ''; }
+function resetResult() { $('old-way').hidden = true; Reveal.stop(); $('dec-out').hidden = true; $('result').value = ''; }
 function render() {
   const all = lines.flat(), un = all.filter(s => bad(s) || s.conf < SURE).length;
   $('dec-count').textContent = `(ukupno ${all.length})`;
@@ -152,15 +152,24 @@ $('re-anim').onclick = () => animate();
 $('dash').onpointerdown = e => e.preventDefault();
 $('dash').onclick = () => { const k = $('dkey'); if (/\d\s*$/.test(k.value)) k.value = k.value.trim() + ' – '; k.focus(); k.setSelectionRange(k.value.length, k.value.length); };
 $('dkey').oninput = () => { const k = L.parseKey($('dkey').value); $('dkey-info').textContent = k ? `Uneto brojeva: ${k.length}` : `Brojevi su od 0 do ${L.LETTERS.length - 1}.` + ' Posle svakog broja pritisni crticu.'; };
-$('do-dec').onclick = () => {
-  const k = L.parseKey($('dkey').value), all = lines.flat(), m = $('dec-msg'); m.textContent = '';
-  if (!all.length) return m.textContent = 'Prvo dodaj tekst.';
-  if (!k) return m.textContent = `Upiši ključ: brojevi od 0 do ${L.LETTERS.length - 1}, razdvojeni crticom.`;
-  const t = L.lettersToText(L.decrypt(all.map(code), k));
-  from = groups(L.lettersToText(all.map(code))); $('result').value = t; document.activeElement.blur();
-  $('dec-out').hidden = false;
+function opened(t, all) {
+  from = groups(L.lettersToText(all.map(code))); $('result').value = t; document.activeElement.blur(); $('dec-out').hidden = false;
   animate(matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+const input = () => [lines.flat(), L.parseKey($('dkey').value)];
+$('do-dec').onclick = async () => {
+  const [all, k] = input(), m = $('dec-msg'), b = $('do-dec'); m.textContent = ''; $('old-way').hidden = true;
+  if (!all.length) return m.textContent = 'Prvo dodaj tekst.';
+  if (!k) return m.textContent = `Upiši ključ: brojevi od 0 do ${L.N - 1}, razdvojeni crticom.`;
+  if (all.length > L.MAX) return oldWay();   // nova šifra nikad nema više od 50 znakova
+  b.disabled = true; const r = await L.open(all.map(code), k).catch(() => null); b.disabled = false;
+  if (!r) { resetResult(); m.textContent = 'Ključ i šifra se ne slažu. Proveri brojeve u ključu, pa da li je neki znak pogrešan ili preskočen.'; $('old-way').hidden = false; return; }
+  if (r.fix) m.textContent = `Znak broj ${r.fix.at + 1} je bio pogrešan (treba ${L.LETTERS[r.fix.to]}), pa sam ga ispravio. Proveri da li tekst ima smisla.`;
+  opened(r.text, all);
 };
+// Papiri napravljeni pre kratke šifre: svaki znak je jedno slovo teksta.
+function oldWay() { const [all, k] = input(); if (!k) return; $('dec-msg').textContent = ''; $('old-way').hidden = true; opened(L.lettersToText(L.decrypt(all.map(code), k)), all); }
+$('old-way').onclick = oldWay;
 $('res-copy').onclick = e => copy($('result').value, e.currentTarget);
 $('restart').onclick = () => { img = crop = null; lines = []; $('dkey').value = $('code').value = ''; resetResult(); show('start'); };
 

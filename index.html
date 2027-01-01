@@ -26,6 +26,7 @@
   <section id="enc" role="tabpanel" aria-labelledby="tab-enc">
     <label for="plain">Tekst na srpskom</label>
     <textarea id="plain" rows="5" lang="sr-Cyrl" autocomplete="off" spellcheck="false" placeholder="Нпр. Видимо се у петак у 18"></textarea>
+    <p class="small" id="enc-len" role="status"></p>
     <p class="small">Ako kucaš latinicom, tekst se sam prebacuje u ćirilicu.</p>
     <button class="primary" id="do-enc">Šifruj sa novim ključem</button>
     <p class="msg" id="enc-msg" role="status"></p>
@@ -81,11 +82,12 @@
       </div>
       <button class="primary" id="do-dec">Otključaj tekst</button>
       <p class="msg" id="dec-msg" role="status"></p>
+      <button id="old-way" hidden>Ovo je šifra iz prethodne verzije</button>
       <div id="dec-out" hidden>
         <div class="stage"><canvas id="paper-stage" role="img"></canvas></div>
         <button id="re-anim">Ponovi animaciju</button>
         <div id="dec-text">
-        <label for="result">Otključan tekst (ovde dodaj razmake)</label>
+        <label for="result">Otključan tekst</label>
         <textarea id="result" rows="6" spellcheck="false" autocomplete="off"></textarea>
         <button id="res-copy">Kopiraj tekst</button>
         </div>
@@ -102,7 +104,7 @@
   <button class="primary" id="ed-ok">Gotovo</button>
   <div class="row"><button id="ed-before">+ Ispred</button><button id="ed-after">+ Iza</button><button id="ed-del" class="danger">Obriši</button></div>
 </dialog>
-<script src="cipher.js"></script><script src="glyphs.js"></script><script src="model-cyr.js"></script><script src="recognize.js"></script>
+<script src="cipher.js"></script><script src="words.js"></script><script src="pack.js"></script><script src="glyphs.js"></script><script src="model-cyr.js"></script><script src="recognize.js"></script>
 <script src="pdf.js"></script><script src="reveal.js"></script><script src="app.js"></script><script src="paper.js"></script>
 </body>
 </html>

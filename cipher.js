@@ -12,39 +12,6 @@
     return b[0] % n;
   }
 
-  const ONES = ['nula', 'jedan', 'dva', 'tri', 'četiri', 'pet', 'šest', 'sedam', 'osam', 'devet',
-    'deset', 'jedanaest', 'dvanaest', 'trinaest', 'četrnaest', 'petnaest', 'šesnaest', 'sedamnaest', 'osamnaest', 'devetnaest'];
-  const TENS = ['', '', 'dvadeset', 'trideset', 'četrdeset', 'pedeset', 'šezdeset', 'sedamdeset', 'osamdeset', 'devedeset'];
-  const HUND = ['', 'sto', 'dvesta', 'trista', 'četiristo', 'petsto', 'šeststo', 'sedamsto', 'osamsto', 'devetsto'];
-
-  function below1000(n, fem) {
-    const w = [];
-    if (n >= 100) { w.push(HUND[Math.floor(n / 100)]); n %= 100; }
-    if (n >= 20) { w.push(TENS[Math.floor(n / 10)]); n %= 10; }
-    if (n > 0) w.push(fem && n === 1 ? 'jedna' : fem && n === 2 ? 'dve' : ONES[n]);
-    return w.join(' ');
-  }
-  function plural(n, one, few, many) {
-    const t = n % 100, o = n % 10;
-    if (t >= 11 && t <= 14) return many;
-    return o === 1 ? one : o >= 2 && o <= 4 ? few : many;
-  }
-  function numberToWords(s) {
-    // Vodeća nula ili predugačak broj (npr. telefon): cifra po cifra.
-    if ((s.length > 1 && s[0] === '0') || s.length > 9) return [...s].map(d => ONES[+d]).join(' ');
-    let n = +s;
-    if (n === 0) return 'nula';
-    const w = [], m = Math.floor(n / 1e6), k = Math.floor(n / 1000) % 1000;
-    if (m) w.push(m === 1 ? 'milion' : below1000(m) + ' ' + plural(m, 'milion', 'miliona', 'miliona'));
-    if (k) w.push(k === 1 ? 'hiljadu' : below1000(k, true) + ' ' + plural(k, 'hiljada', 'hiljade', 'hiljada'));
-    if (n % 1000) w.push(below1000(n % 1000));
-    return w.join(' ');
-  }
-
-  const digits = t => t
-      .replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1')      // 1.200 -> 1200
-      .replace(/(\d),(?=\d)/g, '$1 zarez ')          // 3,5 -> 3 zarez 5
-      .replace(/\d+/g, d => ' ' + numberToWords(d) + ' ');
   // Latinica -> ćirilica. Dvoslov se spaja samo kad je drugo slovo latinično, pa „нј“ sa ćirilične tastature ostaje kako jeste.
   const MAP = { a: 'а', b: 'б', v: 'в', g: 'г', d: 'д', 'đ': 'ђ', e: 'е', 'ž': 'ж', z: 'з', i: 'и', j: 'ј', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', r: 'р', s: 'с', t: 'т', 'ć': 'ћ', u: 'у', f: 'ф', h: 'х', c: 'ц', 'č': 'ч', 'š': 'ш', q: 'к', w: 'в', x: 'кс', y: 'и' };
   const TWO = { 'лj': 'љ', 'нj': 'њ', 'дž': 'џ' };
@@ -57,16 +24,8 @@
     }
     return o;
   }
-  // Tekst -> niz indeksa slova (0..29). dropped = slova koja šifra ne poznaje.
-  function toLetters(text) {
-    const t = toCyr(digits(text.normalize('NFKC'))).toUpperCase(), letters = [], dropped = new Set();
-    for (const c of t) { const i = LETTERS.indexOf(c); if (i >= 0) letters.push(i); else if (/\p{L}/u.test(c)) dropped.add(c); }
-    return { letters, dropped: [...dropped] };
-  }
-
   const N = LETTERS.length;
   const newKey = () => Array.from({ length: KEY_LEN }, () => randInt(N));
-  const encrypt = (letters, key) => letters.map((l, i) => (l + key[i % key.length]) % N);
   const decrypt = (codes, key) => codes.map((c, i) => c < 0 ? -1 : (((c - key[i % key.length]) % N) + N) % N);
   const lettersToText = a => a.map(i => i < 0 ? '?' : LETTERS[i]).join('');
 
@@ -76,7 +35,35 @@
     return p.length && p.every(n => n < N) ? p : null;
   }
 
-  const api = { LETTERS, N, KEY_LEN, newKey, toLetters, toCyr, encrypt, decrypt, lettersToText, parseKey, numberToWords };
+  /* ---- kratka šifra: sažet tekst + 3 kontrolna znaka, pa se svaki znak pomera po ključu ----
+     Pomeraji se izvode iz ključa (PBKDF2), pa je svaki od najviše 50 znakova pomeren drugačije. */
+  const MAX = 50, CHECK = 3;
+  const P = () => root.Pack || require('./pack.js');
+  function check(d) {
+    let h = 2166136261; for (const x of [d.length, ...d]) h = Math.imul(h ^ (x + 1), 16777619) >>> 0;
+    h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; h = (h >>> 0) % 27000;
+    return [Math.floor(h / 900), Math.floor(h / 30) % 30, h % 30];
+  }
+  async function shifts(key) {
+    const s = root.crypto.subtle, e = t => new TextEncoder().encode(t), base = await s.importKey('raw', e(key.join('-')), 'PBKDF2', false, ['deriveBits']);
+    const b = new Uint8Array(await s.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: e('sifra30 kratka 1'), iterations: 300000 }, base, 640));
+    return Array.from(b.filter(x => x < 240).slice(0, MAX), x => x % 30);
+  }
+  // Koliko znakova treba i kako će tekst izgledati posle otključavanja.
+  function measure(text) { const r = P().encode(text); return { ...r, size: r.digits === null ? Infinity : r.digits.length ? r.digits.length + CHECK : 0 }; }
+  async function seal(digits, key) { const s = await shifts(key); return [...digits, ...check(digits)].map((x, i) => (x + s[i]) % N); }
+  const valid = d => { const p = d.slice(0, -CHECK), k = check(p); return k.every((x, i) => x === d[p.length + i]) ? P().decode(p) : null; };
+  // {text, fix}: fix = {at, to} ako je jedan pogrešan znak sam ispravljen; null ako se ključ i šifra ne slažu.
+  async function open(codes, key) {
+    if (codes.length <= CHECK || codes.length > MAX || codes.filter(c => c < 0).length > 1) return null;
+    const s = await shifts(key), d = codes.map((c, i) => c < 0 ? -1 : (c - s[i] + N) % N), hole = d.indexOf(-1);
+    if (hole < 0) { const t = valid(d); if (t !== null) return { text: t }; }
+    const hits = [];
+    for (let i = 0; i < d.length; i++) { if (hole >= 0 && i !== hole) continue; for (let v = 0; v < N; v++) if (v !== d[i]) { const q = d.slice(); q[i] = v; const t = valid(q); if (t !== null) hits.push({ text: t, fix: { at: i, to: (v + s[i]) % N } }); } }
+    return hits.length === 1 ? hits[0] : null;
+  }
+
+  const api = { LETTERS, N, KEY_LEN, MAX, newKey, toCyr, measure, seal, open, decrypt, lettersToText, parseKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Cipher = api;
 })(typeof self !== 'undefined' ? self : globalThis);

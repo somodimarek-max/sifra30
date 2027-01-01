@@ -20,7 +20,7 @@ button:active,.btn:active{opacity:.7}
 :focus-visible,.btn:focus-within{outline:3px solid #2f7fd1;outline-offset:2px}
 .btn input{position:absolute;inset:0;opacity:0;width:100%}
 .row{display:flex;gap:8px;align-items:stretch}.row button{margin-top:0}#dash{width:60px;flex:none}
-.msg:empty{display:none}.msg{color:var(--red);font-weight:600}
+.small:empty,.msg:empty{display:none}.msg{color:var(--red);font-weight:600}
 .key{margin:20px 0 0;padding:14px;border:2px dashed var(--red);border-radius:8px;background:var(--paper)}
 .key h2{margin:0}.keytext{font-size:21px;font-weight:700;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .paper,.ln{background:var(--paper);border-radius:4px;box-shadow:0 1px 3px #0003}

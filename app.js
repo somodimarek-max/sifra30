@@ -30,12 +30,24 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hideK
 $('key-show').onclick = () => { shown = !shown; paintKey(); };
 $('key-copy').onclick = e => copy(key.join('-'), e.currentTarget);
 // Latinica se pretvara tek kad polje izgubi fokus, da ne smeta tastaturi telefona.
-$('plain').onchange = () => { $('plain').value = Cipher.toCyr($('plain').value); };
-$('do-enc').onclick = () => {
-  $('plain').onchange(); const { letters, dropped } = Y.toLetters($('plain').value);
-  $('enc-msg').textContent = !letters.length ? 'Upiši tekst.' : dropped.length ? `Ova slova šifra ne poznaje i izostavljena su: ${dropped.join(' ')}` : '';
-  if (!letters.length) return;
-  key = Y.newKey(); hideKey(); made = Y.encrypt(letters, key); let h = ''; $('print-msg').textContent = '';
+$('plain').onchange = () => { $('plain').value = Cipher.toCyr($('plain').value); count(); };
+let wait = 0;
+function count() {
+  const t = $('plain').value, r = t.trim() ? Y.measure(t) : { size: 0 }, e = $('enc-len'); e.className = r.size > Y.MAX ? 'msg' : 'small';
+  e.textContent = !r.size ? '' : r.size > Y.MAX ? `Predugačko: ${r.size === Infinity ? 'mnogo više od' : r.size + ' znakova, a može najviše'} ${Y.MAX}. Skrati tekst.` : `Za pisanje: ${r.size} od najviše ${Y.MAX} znakova`;
+  return r;
+}
+$('plain').oninput = () => { clearTimeout(wait); wait = setTimeout(count, 200); };
+$('do-enc').onclick = async () => {
+  $('plain').onchange(); const r = count(), m = $('enc-msg'); m.textContent = '';
+  if (!r.size) return m.textContent = 'Upiši tekst.';
+  if (r.size > Y.MAX) return $('plain').focus();
+  if (r.dropped.length) m.textContent = `Ove znakove šifra ne poznaje i izostavljeni su: ${r.dropped.join(' ')}`;
+  $('do-enc').disabled = true;
+  try { const k = Y.newKey(), c = await Y.seal(r.digits, k); key = k; made = c; }
+  catch { m.textContent = 'Šifrovanje nije uspelo. Otvori aplikaciju preko https adrese u novijem pregledaču.'; return; }
+  finally { $('do-enc').disabled = false; }
+  hideKey(); let h = ''; $('print-msg').textContent = '';
   for (let i = 0; i < made.length; i += 10) h += '<div class="g">' + made.slice(i, i + 10).map(c => letterSvg(Y.LETTERS[c])).join('') + '</div>';
   $('sheet').innerHTML = h; $('enc-count').textContent = `(ukupno ${made.length})`; $('enc-out').hidden = false;
   document.activeElement.blur(); $('enc-msg').scrollIntoView({ block: 'start' }); scrollBy(0, -120);
